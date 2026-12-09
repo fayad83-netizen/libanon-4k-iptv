@@ -1,5 +1,6 @@
 package com.libanon4k.tv.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -29,6 +31,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -85,12 +91,46 @@ fun HomeScreen(
 
     var focusedPill by remember { mutableStateOf(-1) }
     var focusedCard by remember { mutableStateOf(0) }
+    // عدّاد للعناصر المركّزة حالياً: إذا صار صفراً فلا عنصر مركّز، وأي زر
+    // اتجاه يضيع. نستخدمه في شبكة الأمان أدناه لإعادة التركيز إلى LIVE TV.
+    var focusedCount by remember { mutableIntStateOf(0) }
+    val trackFocus: (Boolean) -> Unit = { gained ->
+        focusedCount = (focusedCount + if (gained) 1 else -1).coerceAtLeast(0)
+    }
     val liveTvFocus = remember { FocusRequester() }
 
-    // التركيز الافتراضي على LIVE TV عند فتح الشاشة
-    LaunchedEffect(Unit) { liveTvFocus.requestFocus() }
+    // التركيز الافتراضي على LIVE TV عند فتح الشاشة.
+    // على التلفاز الحقيقي قد يفشل الطلب الأول: عند التشغيل البارد تكون النافذة
+    // لم تأخذ التركيز بعد، فيضيع طلب التركيز الوحيد ولا يستجيب الريموت لأي زر.
+    // لذلك نعيد المحاولة كلما استعادت النافذة التركيز، حتى 8 مرات.
+    val windowInfo = LocalWindowInfo.current
+    LaunchedEffect(windowInfo.isWindowFocused) {
+        if (windowInfo.isWindowFocused) {
+            var done = false
+            repeat(8) {
+                if (!done) {
+                    done = liveTvFocus.requestFocus()
+                    if (!done) delay(300)
+                }
+            }
+        }
+    }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize()
+            .onPreviewKeyEvent { event ->
+                // شبكة أمان: إذا لم يكن أي عنصر مركّزاً وضغط المستخدم زر اتجاه
+                // أو OK، أعد التركيز إلى LIVE TV بدل أن يضيع الزر بلا أثر.
+                if (event.type == KeyEventType.KeyDown && focusedCount == 0 &&
+                    (event.key == Key.DirectionUp || event.key == Key.DirectionDown ||
+                        event.key == Key.DirectionLeft || event.key == Key.DirectionRight ||
+                        event.key == Key.DirectionCenter || event.key == Key.Enter)
+                ) {
+                    liveTvFocus.requestFocus()
+                    true
+                } else false
+            }
+    ) {
         LibanonBackground(Modifier.fillMaxSize())
 
         Column(
@@ -126,9 +166,9 @@ fun HomeScreen(
 
             // ===== أزرار الحبوب =====
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                PillButton("ADD PLAYLIST", focusedPill == 0, { if (it) focusedPill = 0 }, onAddPlaylist)
-                PillButton("CHANGE SERVER", focusedPill == 1, { if (it) focusedPill = 1 }, onChangeServer)
-                PillButton("SETTINGS", focusedPill == 2, { if (it) focusedPill = 2 }, onSettings,
+                PillButton("ADD PLAYLIST", focusedPill == 0, { focused -> if (focused) focusedPill = 0; trackFocus(focused) }, onAddPlaylist)
+                PillButton("CHANGE SERVER", focusedPill == 1, { focused -> if (focused) focusedPill = 1; trackFocus(focused) }, onChangeServer)
+                PillButton("SETTINGS", focusedPill == 2, { focused -> if (focused) focusedPill = 2; trackFocus(focused) }, onSettings,
                     leading = { Icon(Icons.Default.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) })
             }
 
@@ -138,13 +178,13 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 val cardModifier = Modifier.weight(1f).height(260.dp)
-                HomeCard("LIVE TV", focusedCard == 0, { if (it) focusedCard = 0 }, onLiveTv,
+                HomeCard("LIVE TV", focusedCard == 0, { focused -> if (focused) focusedCard = 0; trackFocus(focused) }, onLiveTv,
                     modifier = cardModifier.focusRequester(liveTvFocus)) { TvPlayIcon(size = 92.dp) }
-                HomeCard("MOVIES", focusedCard == 1, { if (it) focusedCard = 1 }, onMovies,
+                HomeCard("MOVIES", focusedCard == 1, { focused -> if (focused) focusedCard = 1; trackFocus(focused) }, onMovies,
                     modifier = cardModifier) { ClapperIcon(size = 92.dp) }
-                HomeCard("TV SERIES", focusedCard == 2, { if (it) focusedCard = 2 }, onSeries,
+                HomeCard("TV SERIES", focusedCard == 2, { focused -> if (focused) focusedCard = 2; trackFocus(focused) }, onSeries,
                     modifier = cardModifier) { FilmStripIcon(size = 92.dp) }
-                HomeCard("CATCH UP", focusedCard == 3, { if (it) focusedCard = 3 }, onCatchUp,
+                HomeCard("CATCH UP", focusedCard == 3, { focused -> if (focused) focusedCard = 3; trackFocus(focused) }, onCatchUp,
                     modifier = cardModifier) { HistoryIcon(size = 92.dp) }
             }
 
