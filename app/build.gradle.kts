@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "com.libanon4k.tv"
-    compileSdk = 34
+    compileSdk = 35
 
     defaultConfig {
         applicationId = "com.libanon4k.tv"
