@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_deep">#050D33</color>
+    <color name="navy">#0A1A5A</color>
+    <color name="navy_light">#16247A</color>
+    <color name="purple_glow">#8B5CF6</color>
+    <color name="red_accent">#E53935</color>
+    <color name="green_accent">#4CAF50</color>
+</resources>

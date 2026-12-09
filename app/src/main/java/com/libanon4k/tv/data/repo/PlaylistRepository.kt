@@ -1,0 +1,149 @@
+package com.libanon4k.tv.data.repo
+
+import android.content.Context
+import com.libanon4k.tv.data.db.AppDatabase
+import com.libanon4k.tv.data.db.ContinueWatchingEntity
+import com.libanon4k.tv.data.db.FavoriteEntity
+import com.libanon4k.tv.data.db.PlaylistEntity
+import com.libanon4k.tv.data.model.Category
+import com.libanon4k.tv.data.model.CategoryType
+import com.libanon4k.tv.data.model.Channel
+import com.libanon4k.tv.data.model.EpgProgramme
+import com.libanon4k.tv.data.model.Playlist
+import com.libanon4k.tv.data.model.PlaylistType
+import com.libanon4k.tv.data.model.VodItem
+import com.libanon4k.tv.data.network.XtreamApi
+import com.libanon4k.tv.data.parser.EpgParser
+import com.libanon4k.tv.data.parser.M3uParser
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.util.concurrent.TimeUnit
+
+/**
+ * المستودع المركزي: يجمع M3U + Xtream + EPG + Room في واجهة واحدة للشاشات.
+ * لا يحتوي على أي قناة أو قائمة مدمجة — كل المحتوى يأتي من قائمة المستخدم.
+ */
+class PlaylistRepository(context: Context) {
+
+    private val db = AppDatabase.get(context)
+    private val http = OkHttpClient.Builder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(60, TimeUnit.SECONDS)
+        .build()
+
+    // ---- Playlists (Room) ----
+    fun observePlaylists(): Flow<List<PlaylistEntity>> = db.playlistDao().observeAll()
+    suspend fun getPlaylists(): List<PlaylistEntity> = db.playlistDao().getAll()
+    suspend fun savePlaylist(p: Playlist): Long = db.playlistDao().insert(
+        PlaylistEntity(0, p.name, p.type.name, p.url, p.username, p.password, p.epgUrl)
+    )
+    suspend fun deletePlaylist(id: Long) = db.playlistDao().deleteById(id)
+
+    // ---- Favourites / Continue watching / Locked categories ----
+    fun observeFavorites(): Flow<List<FavoriteEntity>> = db.favoriteDao().observeAll()
+    suspend fun toggleFavorite(id: String, type: String, title: String, poster: String, stream: String) {
+        if (db.favoriteDao().exists(id)) db.favoriteDao().deleteById(id)
+        else db.favoriteDao().insert(FavoriteEntity(id, type, title, poster, stream))
+    }
+    suspend fun isFavorite(id: String): Boolean = db.favoriteDao().exists(id)
+
+    fun observeContinueWatching(): Flow<List<ContinueWatchingEntity>> =
+        db.continueWatchingDao().observeAll()
+
+    suspend fun saveProgress(id: String, type: String, title: String, poster: String, stream: String, posMs: Long, durMs: Long) {
+        if (posMs < 5_000) return // تجاهل المشاهدات القصيرة جداً
+        if (durMs > 0 && posMs > durMs - 10_000) {
+            db.continueWatchingDao().deleteById(id) // انتهى تقريباً -> احذفه من المتابعة
+            return
+        }
+        db.continueWatchingDao().upsert(
+            ContinueWatchingEntity(id, type, title, poster, stream, posMs, durMs)
+        )
+    }
+    suspend fun resumePosition(id: String): Long = db.continueWatchingDao().getById(id)?.positionMs ?: 0L
+
+    fun observeLockedCategories() = db.lockedCategoryDao().observeAll()
+    suspend fun setCategoryLocked(id: String, name: String, locked: Boolean) {
+        if (locked) db.lockedCategoryDao().insert(
+            com.libanon4k.tv.data.db.LockedCategoryEntity(id, name)
+        ) else db.lockedCategoryDao().deleteById(id)
+    }
+    suspend fun isCategoryLocked(id: String): Boolean = db.lockedCategoryDao().exists(id)
+
+    // ---- Loading content ----
+    data class LoadedContent(
+        val liveCategories: List<Category>,
+        val channels: List<Channel>,
+        val movies: List<VodItem>,
+        val series: List<VodItem>,
+        val epg: List<EpgProgramme>,
+    )
+
+    /** تحميل قائمة واحدة كاملة (M3U أو Xtream) */
+    suspend fun loadPlaylist(entity: PlaylistEntity): LoadedContent = withContext(Dispatchers.IO) {
+        when (PlaylistType.valueOf(entity.type)) {
+            PlaylistType.XTREAM -> loadXtream(entity)
+            PlaylistType.M3U_URL, PlaylistType.M3U_FILE -> loadM3u(entity)
+        }
+    }
+
+    private suspend fun loadXtream(entity: PlaylistEntity): LoadedContent {
+        val api = XtreamApi(entity.url, entity.username, entity.password, http)
+        val auth = api.authenticate()
+        if (!auth.ok) throw IllegalStateException("Xtream login failed: ${auth.message}")
+        val liveCats = api.liveCategories()
+        val channels = api.liveStreams()
+        val movies = api.vodStreams()
+        val series = api.seriesList()
+        return LoadedContent(liveCats, channels, movies, series, emptyList())
+    }
+
+    private suspend fun loadM3u(entity: PlaylistEntity): LoadedContent {
+        // ملف M3U مستورد محلياً (مسار ملف) أو رابط http(s)
+        val content = if (entity.url.startsWith("/") || entity.url.startsWith("file://")) {
+            withContext(Dispatchers.IO) {
+                java.io.File(entity.url.removePrefix("file://")).readText()
+            }
+        } else downloadText(entity.url)
+        val parsed = M3uParser.parse(content)
+        val epg = if (entity.epgUrl.isNotBlank()) {
+            runCatching { downloadStream(entity.epgUrl).use { EpgParser.parse(it) } }.getOrDefault(emptyList())
+        } else emptyList()
+        // تصنيف الأفلام/المسلسلات من M3U يكون عبر group-title، وهنا نتركها فارغة
+        // لأن M3U القياسي لا يفرّق VOD — التطبيق يعرض القنوات فقط من M3U.
+        return LoadedContent(parsed.categories, parsed.channels, emptyList(), emptyList(), epg)
+    }
+
+    suspend fun downloadText(url: String): String = withContext(Dispatchers.IO) {
+        val req = Request.Builder().url(url).build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} for $url")
+            resp.body?.string() ?: ""
+        }
+    }
+
+    private fun downloadStream(url: String) = run {
+        val req = Request.Builder().url(url).build()
+        val resp = http.newCall(req).execute()
+        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} for $url")
+        resp.body!!.byteStream()
+    }
+
+    /** EPG لقناة معينة — برامج اليوم مرتبة حسب البداية */
+    fun programmesFor(epg: List<EpgProgramme>, channelId: String, now: Long = System.currentTimeMillis()): List<EpgProgramme> =
+        epg.filter { it.epgChannelIdMatches(channelId) }
+            .filter { it.stopEpochMs > now - 2 * 60 * 60 * 1000 }
+            .sortedBy { it.startEpochMs }
+
+    private fun EpgProgramme.epgChannelIdMatches(id: String): Boolean =
+        channelId == id || channelId.equals(id, ignoreCase = true)
+
+    /** Catch-up: برامج انتهت خلال آخر 24 ساعة ولها رابط قابل لإعادة التشغيل عبر Xtream */
+    fun catchUpProgrammes(epg: List<EpgProgramme>, now: Long = System.currentTimeMillis()): List<EpgProgramme> =
+        epg.filter { it.stopEpochMs in (now - 24 * 60 * 60 * 1000) until now }
+            .sortedByDescending { it.startEpochMs }
+            .take(200)
+}
