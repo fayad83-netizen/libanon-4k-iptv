@@ -24,6 +24,7 @@ import com.libanon4k.tv.data.model.Playlist
 import com.libanon4k.tv.data.model.PlaylistType
 import com.libanon4k.tv.data.network.XtreamApi
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 
 /**
  * CHANGE SERVER — تغيير سيرفر Xtream: يعرض قوائم Xtream المحفوظة،
@@ -58,7 +59,7 @@ fun ChangeServerScreen(
             }
             Spacer(Modifier.height(16.dp))
             Text("New Xtream server:", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth(), label = { Text("Server URL") })
+            OutlinedTextField(server, { server = it }, Modifier.fillMaxWidth().initialTvFocus(), label = { Text("Server URL") })
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(username, { username = it }, Modifier.fillMaxWidth(), label = { Text("Username") })
             Spacer(Modifier.height(12.dp))
