@@ -25,6 +25,12 @@ import coil.compose.AsyncImage
 import com.libanon4k.tv.data.model.Channel
 import com.libanon4k.tv.data.model.EpgProgramme
 import com.libanon4k.tv.ui.components.initialTvFocus
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.ui.PlayerView
+import com.libanon4k.tv.data.player.PlayerManager
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,31 +54,38 @@ fun LiveTvScreen(
     loadError: String? = null,
     onRetry: () -> Unit = {},
     favoriteIds: Set<String> = emptySet(),
+    recentIds: List<String> = emptyList(),
     onToggleFavorite: (Channel) -> Unit = {},
     onChannelClick: (Channel) -> Unit,
     onBack: () -> Unit,
 ) {
     var selectedGroup by remember { mutableStateOf<String?>(null) }
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
-    val shown = remember(channels, selectedGroup, favoriteIds) {
-        when (selectedGroup) {
+    var query by remember { mutableStateOf("") }
+    var searchOpen by remember { mutableStateOf(false) }
+    val shown = remember(channels, selectedGroup, favoriteIds, recentIds, query) {
+        val base = when (selectedGroup) {
             null -> channels
-            "★ Favourite" -> channels.filter { it.id in favoriteIds }
+            "FAVORITE" -> channels.filter { it.id in favoriteIds }
+            "RECENTS" -> recentIds.mapNotNull { id -> channels.firstOrNull { it.id == id } }
             else -> channels.filter { it.group == selectedGroup }
         }
+        if (query.isBlank()) base else base.filter { it.name.contains(query, ignoreCase = true) }
     }
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.ENGLISH) }
     val preview = focusedChannel ?: shown.firstOrNull()
 
-    Row(Modifier.fillMaxSize().background(Color.Black)) {
+    Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A1E5E), Color(0xFF123A9E), Color(0xFF0A1E5E))))) {
         // التصنيفات
-        Column(Modifier.width(300.dp).fillMaxHeight().background(PaneBg).padding(16.dp)) {
-            Text("Live TV", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            Text("${shown.size} / ${channels.size}", color = Color.White.copy(alpha = 0.6f), fontSize = 15.sp)
+        Column(Modifier.weight(0.27f).fillMaxHeight().padding(16.dp)) {
+            val focusIndex = shown.indexOfFirst { it.id == focusedChannel?.id }.let { if (it < 0) 0 else it + 1 }
+            Text("${selectedGroup ?: "Live TV"}  ($focusIndex / ${shown.size})",
+                color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(12.dp))
             LazyColumn(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                item { IboCategoryRow("All Channels", selectedGroup == null, Modifier.initialTvFocus()) { selectedGroup = null } }
-                item { IboCategoryRow("★ Favourite", selectedGroup == "★ Favourite") { selectedGroup = "★ Favourite" } }
+                item { IboCategoryRow("FAVORITE", selectedGroup == "FAVORITE", Modifier.initialTvFocus()) { selectedGroup = "FAVORITE" } }
+                item { IboCategoryRow("RECENTS", selectedGroup == "RECENTS") { selectedGroup = "RECENTS" } }
+                item { IboCategoryRow("All Channels", selectedGroup == null) { selectedGroup = null } }
                 itemsIndexed(categories) { _, cat ->
                     IboCategoryRow((if (cat in lockedGroups) "🔒 " else "") + cat, selectedGroup == cat) { selectedGroup = cat }
                 }
@@ -80,9 +93,13 @@ fun LiveTvScreen(
         }
         // القنوات
         LazyColumn(
-            Modifier.width(460.dp).fillMaxHeight().background(Color(0xFF16161F)).padding(12.dp),
+            Modifier.weight(0.29f).fillMaxHeight().padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            if (searchOpen) item {
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Search channel…") }, singleLine = true)
+                Spacer(Modifier.height(8.dp))
+            }
             if (shown.isEmpty()) item {
                 Column(Modifier.padding(12.dp)) {
                     when {
@@ -128,16 +145,27 @@ fun LiveTvScreen(
             }
         }
         // المعاينة
-        Column(Modifier.weight(1f).fillMaxHeight().background(Color.Black).padding(28.dp)) {
+        Column(Modifier.weight(0.44f).fillMaxHeight().padding(20.dp)) {
             if (preview != null) {
+                // معاينة فيديو حقيقية مثل IBO: تعمل بعد توقف التركيز قليلاً، بدون صوت
+                val context = LocalContext.current
+                val previewPlayer = remember { PlayerManager(context, 10, false).also { it.exoPlayer.volume = 0f } }
+                var previewStopped by remember { mutableStateOf(false) }
+                LaunchedEffect(preview.streamUrl, previewStopped) {
+                    if (!previewStopped) {
+                        delay(700)
+                        previewPlayer.play(preview.streamUrl, 0, preview.name)
+                    }
+                }
+                DisposableEffect(Unit) { onDispose { previewPlayer.release() } }
                 Box(
-                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color(0xFF1B1B28), RoundedCornerShape(12.dp)),
+                    Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    if (preview.logoUrl.isNotBlank()) {
-                        AsyncImage(preview.logoUrl, contentDescription = null,
-                            modifier = Modifier.fillMaxSize().padding(48.dp), contentScale = ContentScale.Fit)
-                    } else Text("📺", fontSize = 72.sp)
+                    AndroidView(
+                        factory = { ctx -> PlayerView(ctx).apply { player = previewPlayer.exoPlayer; useController = false } },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 Spacer(Modifier.height(20.dp))
                 Text(preview.name, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 2)
@@ -161,7 +189,11 @@ fun LiveTvScreen(
                         color = Color.White.copy(alpha = 0.75f), fontSize = 18.sp, maxLines = 2)
                 }
                 Spacer(Modifier.weight(1f))
-                Text("OK للتشغيل • اضغط مطوّلاً على OK للمفضلة", color = Color.White.copy(alpha = 0.6f), fontSize = 16.sp)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("اضغط مطوّلاً على OK لإدارة المفضلة", color = Color.White.copy(alpha = 0.75f), fontSize = 16.sp)
+                    Spacer(Modifier.weight(1f))
+                    Button(onClick = { searchOpen = !searchOpen; if (!searchOpen) query = "" }) { Text("🔍 Live-TV-Suche") }
+                }
             } else {
                 Text("LIBANON 4K IPTV", color = Color.White.copy(alpha = 0.5f), fontSize = 26.sp, fontWeight = FontWeight.Bold)
             }
