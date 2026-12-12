@@ -21,6 +21,13 @@ class PlayerManager(
 ) {
 
     private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setMediaSourceFactory(
+            androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                    .setUserAgent("IPTVSmartersPlayer")
+                    .setAllowCrossProtocolRedirects(true)
+            )
+        )
         .setLoadControl(
             androidx.media3.exoplayer.DefaultLoadControl.Builder()
                 .setBufferDurationsMs(
