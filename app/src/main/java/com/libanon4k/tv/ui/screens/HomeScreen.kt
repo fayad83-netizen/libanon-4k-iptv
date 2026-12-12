@@ -71,6 +71,8 @@ fun HomeScreen(
     expiryText: String, // مثال "30/05/2026" — من Xtream عند توفره، وإلا من الفترة التجريبية
     isTrialExpiry: Boolean = true, // true = التاريخ المعروض فترة تجريبية فقط (مع M3U)، وليس تاريخ اشتراك
     clock24h: Boolean = true,
+    loading: Boolean = false,
+    loadError: String? = null,
     onAddPlaylist: () -> Unit,
     onChangeServer: () -> Unit,
     onSettings: () -> Unit,
@@ -189,6 +191,17 @@ fun HomeScreen(
                     modifier = cardModifier) { FilmStripIcon(size = 92.dp) }
                 HomeCard("CATCH UP", focusedCard == 3, { focused -> if (focused) focusedCard = 3 else if (focusedCard == 3) focusedCard = -1; trackFocus(focused) }, onCatchUp,
                     modifier = cardModifier) { HistoryIcon(size = 92.dp) }
+            }
+
+            // حالة تحميل القائمة / خطأ الاتصال بالسيرفر
+            if (loading) {
+                Text("⏳ جارٍ تحميل القنوات من السيرفر… انتظر قليلاً",
+                    color = Color(0xFFFFF176), fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            } else if (!loadError.isNullOrBlank()) {
+                Text("⚠️ لم تُحمَّل القنوات: $loadError",
+                    color = Color(0xFFFF8A80), fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
 
             // ===== الشريط السفلي =====
