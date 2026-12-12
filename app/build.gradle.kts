@@ -13,9 +13,23 @@ android {
         applicationId = "com.libanon4k.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.0.1"
         // Android TV: no touchscreen required (declared in the manifest too)
+    }
+
+    // توقيع ثابت لنسخ التجربة: بدون هذا يولّد كل جهاز بناء (GitHub Actions)
+    // مفتاح debug جديداً، فيرفض التلفاز تثبيت النسخة الجديدة فوق القديمة
+    // برسالة «حزمة التثبيت تتعارض مع حزمة حالية». هذا مفتاح تجربة فقط
+    // (كلمة المرور القياسية android) وليس مفتاح إصدار نهائي.
+    signingConfigs {
+        create("debug") {
+            storeFile = file("debug.keystore")
+            storeType = "PKCS12"
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -27,7 +41,12 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".debug"
+            // حزمة تجربة جديدة (.test بدل .debug): النسخ السابقة وُقّعت
+            // بمفاتيح مختلفة وبقيت على التلفاز فتعارض التثبيت. الاسم
+            // الجديد يُثبّت حتى لو بقيت النسخة القديمة، والتوقيع الثابت
+            // أعلاه يجعل كل التحديثات القادمة تُثبّت فوقها مباشرة.
+            applicationIdSuffix = ".test"
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 
