@@ -37,7 +37,15 @@ class XtreamApi(
         .readTimeout(30, TimeUnit.SECONDS)
         .build(),
 ) {
-    private val base = server.trimEnd('/')
+    // تطبيع الرابط: إضافة http:// إن غابت، وحذف /player_api.php إن لصقه المستخدم
+    private val base = server.trim().trimEnd('/')
+        .removeSuffix("/player_api.php").trimEnd('/')
+        .let { if (it.startsWith("http://") || it.startsWith("https://")) it else "http://$it" }
+
+    private fun enc(v: String): String =
+        java.net.URLEncoder.encode(v, "UTF-8").replace("+", "%20")
+
+    @Volatile private var lastError: String = ""
 
     data class AuthResult(val ok: Boolean, val message: String, val expDateEpochSec: Long? = null)
 
@@ -45,10 +53,14 @@ class XtreamApi(
         try {
             val req = Request.Builder().url(url).get().build()
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext null
+                if (!resp.isSuccessful) {
+                    lastError = "HTTP ${resp.code} من السيرفر"
+                    return@withContext null
+                }
                 resp.body?.string()?.let { JSONObject(it) }
             }
         } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
             null
         }
     }
@@ -68,7 +80,7 @@ class XtreamApi(
     }
 
     private fun api(action: String? = null, extra: Map<String, String> = emptyMap()): String {
-        val url = "$base/player_api.php?username=$username&password=$password"
+        val url = "$base/player_api.php?username=${enc(username)}&password=${enc(password)}"
         if (action == null) return url
         val extras = extra.entries.joinToString("&") { "${it.key}=${it.value}" }
         return "$url&action=$action" + if (extras.isNotEmpty()) "&$extras" else ""
@@ -76,7 +88,7 @@ class XtreamApi(
 
     /** التحقق من الحساب — يرجع user_info.auth و exp_date */
     suspend fun authenticate(): AuthResult {
-        val json = getJson(api()) ?: return AuthResult(false, "No response from server")
+        val json = getJson(api()) ?: return AuthResult(false, lastError.ifBlank { "No response from server" })
         val userInfo = json.optJSONObject("user_info") ?: return AuthResult(false, "Invalid response")
         val auth = userInfo.optInt("auth", 0) == 1
         val status = userInfo.optString("status", "")
@@ -105,7 +117,7 @@ class XtreamApi(
                 name = o.optString("name"),
                 group = o.optString("category_id"),
                 logoUrl = o.optString("stream_icon"),
-                streamUrl = "$base/live/$username/$password/$streamId.$ext",
+                streamUrl = "$base/live/${enc(username)}/${enc(password)}/$streamId.$ext",
                 epgChannelId = o.optString("epg_channel_id"),
             )
         }
@@ -137,7 +149,7 @@ class XtreamApi(
                 rating = o.optString("rating"),
                 genre = o.optString("genre"),
                 duration = o.optString("duration"),
-                streamUrl = "$base/movie/$username/$password/$streamId.$ext",
+                streamUrl = "$base/movie/${enc(username)}/${enc(password)}/$streamId.$ext",
                 categoryId = o.optString("category_id"),
             )
         }
@@ -191,7 +203,7 @@ class XtreamApi(
                     season = seasonNum,
                     episodeNum = o.optInt("episode_num", i + 1),
                     title = o.optString("title").ifBlank { "Episode ${o.optInt("episode_num", i + 1)}" },
-                    streamUrl = "$base/series/$username/$password/$epId.$ext",
+                    streamUrl = "$base/series/${enc(username)}/${enc(password)}/$epId.$ext",
                     duration = o.optString("duration"),
                 )
             }
