@@ -27,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.libanon4k.tv.data.player.PlayerManager
+import com.libanon4k.tv.ui.components.initialTvFocus
 
 /**
  * شاشة التشغيل — ExoPlayer (Media3):
@@ -84,7 +85,7 @@ fun PlayerScreen(
             Row {
                 Button(onClick = { manager.seekBack() }) { Text("⏪ -10s") }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { if (manager.exoPlayer.isPlaying) manager.pause() else manager.resume() }) { Text("⏯ Play/Pause") }
+                Button(onClick = { if (manager.exoPlayer.isPlaying) manager.pause() else manager.resume() }, modifier = Modifier.initialTvFocus()) { Text("⏯ Play/Pause") }
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { manager.seekForward() }) { Text("+10s ⏩") }
                 Spacer(Modifier.width(8.dp))
