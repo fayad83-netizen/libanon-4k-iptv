@@ -70,6 +70,7 @@ fun HomeScreen(
     isConnected: Boolean,
     expiryText: String, // مثال "30/05/2026" — من Xtream عند توفره، وإلا من الفترة التجريبية
     isTrialExpiry: Boolean = true, // true = التاريخ المعروض فترة تجريبية فقط (مع M3U)، وليس تاريخ اشتراك
+    clock24h: Boolean = true,
     onAddPlaylist: () -> Unit,
     onChangeServer: () -> Unit,
     onSettings: () -> Unit,
@@ -84,8 +85,8 @@ fun HomeScreen(
     LaunchedEffect(Unit) {
         while (true) { now = System.currentTimeMillis(); delay(1000) }
     }
-    val timeText = remember(now) {
-        SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(now))
+    val timeText = remember(now, clock24h) {
+        SimpleDateFormat(if (clock24h) "HH:mm" else "hh:mm a", Locale.ENGLISH).format(Date(now))
     }
     val dateText = remember(now) {
         SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.ENGLISH).format(Date(now))
