@@ -14,11 +14,31 @@ import kotlinx.coroutines.flow.StateFlow
  * - اختيار مسار الصوت والترجمة، نسبة العرض (ResizeMode)، استئناف من موضع محفوظ
  * - يُحرَّر عند مغادرة شاشة التشغيل (release)
  */
-class PlayerManager(context: Context) {
+class PlayerManager(
+    context: Context,
+    bufferSeconds: Int = 30,
+    subtitlesDefault: Boolean = true,
+) {
 
-    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext).build().apply {
-        playWhenReady = true
-    }
+    private val player: ExoPlayer = ExoPlayer.Builder(context.applicationContext)
+        .setLoadControl(
+            androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(
+                    bufferSeconds * 1000,
+                    bufferSeconds * 2000,
+                    2_500,
+                    5_000,
+                )
+                .build()
+        )
+        .build().apply {
+            playWhenReady = true
+            if (!subtitlesDefault) {
+                trackSelectionParameters = trackSelectionParameters.buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                    .build()
+            }
+        }
 
     val exoPlayer: ExoPlayer get() = player
 
