@@ -83,6 +83,8 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
     val expiry by vm.expiryText.collectAsState()
     val isTrialExpiry by vm.isTrialExpiry.collectAsState()
     val locked by vm.lockedCategories.collectAsState()
+    val loading by vm.loading.collectAsState()
+    val loadError by vm.error.collectAsState()
     val lockedGroups = remember(locked) { locked.map { it.categoryId }.toSet() }
 
     // PIN dialog state — يظهر عند محاولة فتح قناة في تصنيف مقفل
@@ -133,6 +135,8 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 expiryText = expiry.ifBlank { "—" },
                 isTrialExpiry = isTrialExpiry,
                 clock24h = vm.settings.clock24h,
+                loading = loading,
+                loadError = loadError,
                 onAddPlaylist = { nav.navigate(Routes.ADD_PLAYLIST) },
                 onChangeServer = { nav.navigate(Routes.CHANGE_SERVER) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
@@ -171,6 +175,9 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 channels = channels,
                 epgForChannel = { vm.programmesFor(it) },
                 lockedGroups = lockedGroups,
+                loading = loading,
+                loadError = loadError,
+                onRetry = { vm.loadLastPlaylistIfAny() },
                 onChannelClick = ::openChannel,
                 onBack = { nav.popBackStack() }
             )
