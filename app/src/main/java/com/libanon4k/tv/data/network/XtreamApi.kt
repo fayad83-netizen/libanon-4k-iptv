@@ -35,6 +35,14 @@ class XtreamApi(
     private val client: OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("User-Agent", "IPTVSmartersPlayer")
+                    .header("Accept", "*/*")
+                    .build()
+            )
+        }
         .build(),
 ) {
     // تطبيع الرابط: إضافة http:// إن غابت، وحذف /player_api.php إن لصقه المستخدم
