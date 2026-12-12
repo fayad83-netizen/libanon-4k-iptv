@@ -27,6 +27,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.libanon4k.tv.data.player.PlayerManager
+import com.libanon4k.tv.data.prefs.SettingsStore
 import com.libanon4k.tv.ui.components.initialTvFocus
 
 /**
@@ -44,7 +45,10 @@ fun PlayerScreen(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val manager = remember { PlayerManager(context) }
+    val manager = remember {
+        val settings = SettingsStore(context)
+        PlayerManager(context, settings.bufferSeconds, settings.subtitlesDefault)
+    }
     var aspect by remember { mutableStateOf(PlayerManager.AspectRatio.FIT) }
     var showControls by remember { mutableStateOf(false) }
     var audioLangs by remember { mutableStateOf<List<String>>(emptyList()) }
