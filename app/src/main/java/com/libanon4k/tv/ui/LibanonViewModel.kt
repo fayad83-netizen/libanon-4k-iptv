@@ -137,6 +137,8 @@ class LibanonViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deletePlaylist(id: Long) = viewModelScope.launch { repo.deletePlaylist(id) }
 
+    fun clearFavoritesAndHistory() = viewModelScope.launch { repo.clearFavoritesAndHistory() }
+
     fun saveProgress(id: String, type: String, title: String, poster: String, stream: String, posMs: Long, durMs: Long) {
         viewModelScope.launch { repo.saveProgress(id, type, title, poster, stream, posMs, durMs) }
     }
