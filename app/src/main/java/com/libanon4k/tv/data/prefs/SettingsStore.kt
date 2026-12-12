@@ -80,6 +80,30 @@ class SettingsStore(context: Context) {
         get() = prefs.getLong(KEY_LAST_PLAYLIST, -1L)
         set(value) { prefs.edit().putLong(KEY_LAST_PLAYLIST, value).apply() }
 
+    // ---- Playback ----
+    /** حجم البفر بالثواني (10 / 30 / 60) — أكبر يعني تقطيعاً أقل وبداية أبطأ */
+    var bufferSeconds: Int
+        get() = prefs.getInt(KEY_BUFFER_SECONDS, 30)
+        set(value) { prefs.edit().putInt(KEY_BUFFER_SECONDS, value).apply() }
+
+    var subtitlesDefault: Boolean
+        get() = prefs.getBoolean(KEY_SUBTITLES_DEFAULT, true)
+        set(value) { prefs.edit().putBoolean(KEY_SUBTITLES_DEFAULT, value).apply() }
+
+    // ---- Appearance / startup ----
+    var clock24h: Boolean
+        get() = prefs.getBoolean(KEY_CLOCK_24H, true)
+        set(value) { prefs.edit().putBoolean(KEY_CLOCK_24H, value).apply() }
+
+    /** شاشة البداية: HOME أو LIVE */
+    var startScreen: String
+        get() = prefs.getString(KEY_START_SCREEN, "HOME") ?: "HOME"
+        set(value) { prefs.edit().putString(KEY_START_SCREEN, value).apply() }
+
+    var autoLoadLastPlaylist: Boolean
+        get() = prefs.getBoolean(KEY_AUTO_LOAD_LAST, true)
+        set(value) { prefs.edit().putBoolean(KEY_AUTO_LOAD_LAST, value).apply() }
+
     companion object {
         private const val KEY_DEVICE_ID = "device_id"
         private const val KEY_TRIAL_START = "trial_start"
@@ -88,5 +112,10 @@ class SettingsStore(context: Context) {
         private const val KEY_PIN = "parental_pin"
         private const val KEY_LOCK_ENABLED = "parental_lock_enabled"
         private const val KEY_LAST_PLAYLIST = "last_playlist_id"
+        private const val KEY_BUFFER_SECONDS = "buffer_seconds"
+        private const val KEY_SUBTITLES_DEFAULT = "subtitles_default"
+        private const val KEY_CLOCK_24H = "clock_24h"
+        private const val KEY_START_SCREEN = "start_screen"
+        private const val KEY_AUTO_LOAD_LAST = "auto_load_last"
     }
 }
