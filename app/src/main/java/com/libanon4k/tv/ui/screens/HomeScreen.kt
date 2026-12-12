@@ -92,7 +92,7 @@ fun HomeScreen(
     }
 
     var focusedPill by remember { mutableStateOf(-1) }
-    var focusedCard by remember { mutableStateOf(0) }
+    var focusedCard by remember { mutableStateOf(-1) }
     // عدّاد للعناصر المركّزة حالياً: إذا صار صفراً فلا عنصر مركّز، وأي زر
     // اتجاه يضيع. نستخدمه في شبكة الأمان أدناه لإعادة التركيز إلى LIVE TV.
     var focusedCount by remember { mutableIntStateOf(0) }
@@ -168,9 +168,9 @@ fun HomeScreen(
 
             // ===== أزرار الحبوب =====
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                PillButton("ADD PLAYLIST", focusedPill == 0, { focused -> if (focused) focusedPill = 0; trackFocus(focused) }, onAddPlaylist)
-                PillButton("CHANGE SERVER", focusedPill == 1, { focused -> if (focused) focusedPill = 1; trackFocus(focused) }, onChangeServer)
-                PillButton("SETTINGS", focusedPill == 2, { focused -> if (focused) focusedPill = 2; trackFocus(focused) }, onSettings,
+                PillButton("ADD PLAYLIST", focusedPill == 0, { focused -> if (focused) focusedPill = 0 else if (focusedPill == 0) focusedPill = -1; trackFocus(focused) }, onAddPlaylist)
+                PillButton("CHANGE SERVER", focusedPill == 1, { focused -> if (focused) focusedPill = 1 else if (focusedPill == 1) focusedPill = -1; trackFocus(focused) }, onChangeServer)
+                PillButton("SETTINGS", focusedPill == 2, { focused -> if (focused) focusedPill = 2 else if (focusedPill == 2) focusedPill = -1; trackFocus(focused) }, onSettings,
                     leading = { Icon(Icons.Default.Settings, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp)) })
             }
 
@@ -180,13 +180,13 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(24.dp)
             ) {
                 val cardModifier = Modifier.weight(1f).height(260.dp)
-                HomeCard("LIVE TV", focusedCard == 0, { focused -> if (focused) focusedCard = 0; trackFocus(focused) }, onLiveTv,
+                HomeCard("LIVE TV", focusedCard == 0, { focused -> if (focused) focusedCard = 0 else if (focusedCard == 0) focusedCard = -1; trackFocus(focused) }, onLiveTv,
                     modifier = cardModifier.focusRequester(liveTvFocus)) { TvPlayIcon(size = 92.dp) }
-                HomeCard("MOVIES", focusedCard == 1, { focused -> if (focused) focusedCard = 1; trackFocus(focused) }, onMovies,
+                HomeCard("MOVIES", focusedCard == 1, { focused -> if (focused) focusedCard = 1 else if (focusedCard == 1) focusedCard = -1; trackFocus(focused) }, onMovies,
                     modifier = cardModifier) { ClapperIcon(size = 92.dp) }
-                HomeCard("TV SERIES", focusedCard == 2, { focused -> if (focused) focusedCard = 2; trackFocus(focused) }, onSeries,
+                HomeCard("TV SERIES", focusedCard == 2, { focused -> if (focused) focusedCard = 2 else if (focusedCard == 2) focusedCard = -1; trackFocus(focused) }, onSeries,
                     modifier = cardModifier) { FilmStripIcon(size = 92.dp) }
-                HomeCard("CATCH UP", focusedCard == 3, { focused -> if (focused) focusedCard = 3; trackFocus(focused) }, onCatchUp,
+                HomeCard("CATCH UP", focusedCard == 3, { focused -> if (focused) focusedCard = 3 else if (focusedCard == 3) focusedCard = -1; trackFocus(focused) }, onCatchUp,
                     modifier = cardModifier) { HistoryIcon(size = 92.dp) }
             }
 
