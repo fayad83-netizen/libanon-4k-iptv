@@ -87,6 +87,8 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
     val loadError by vm.error.collectAsState()
     val allFavorites by vm.favorites.collectAsState()
     val favoriteIds = allFavorites.map { it.itemId }.toSet()
+    val continueWatching by vm.continueWatching.collectAsState()
+    val recentChannelIds = continueWatching.filter { it.itemType == "LIVE" }.map { it.itemId }
     val lockedGroups = remember(locked) { locked.map { it.categoryId }.toSet() }
 
     // PIN dialog state — يظهر عند محاولة فتح قناة في تصنيف مقفل
@@ -181,6 +183,7 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 loadError = loadError,
                 onRetry = { vm.loadLastPlaylistIfAny() },
                 favoriteIds = favoriteIds,
+                recentIds = recentChannelIds,
                 onToggleFavorite = { ch -> vm.toggleFavorite(ch.id, "LIVE", ch.name, ch.logoUrl, ch.streamUrl) },
                 onChannelClick = ::openChannel,
                 onBack = { nav.popBackStack() }
