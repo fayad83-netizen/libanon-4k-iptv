@@ -97,21 +97,28 @@ class LibanonViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun loadPlaylist(entity: PlaylistEntity) {
-        viewModelScope.launch {
-            _loading.value = true; _error.value = null
-            runCatching {
-                val loaded = repo.loadPlaylist(entity)
-                _channels.value = loaded.channels
-                _liveCategories.value = loaded.liveCategories
-                _movies.value = loaded.movies
-                _series.value = loaded.series
-                _epg.value = loaded.epg
-                settings.lastPlaylistId = entity.id
-                if (entity.type == "XTREAM") refreshExpiryFromXtream(entity.url, entity.username, entity.password)
-                else refreshExpiryFromTrial() // M3U / ملف: تاريخ الانتهاء يبقى فترة تجريبية فقط
-            }.onFailure { _error.value = it.message ?: "Failed to load playlist" }
-            _loading.value = false
-        }
+        viewModelScope.launch { loadPlaylistNow(entity) }
+    }
+
+    /** تحميل فعلي ينتظر الانتهاء ويعيد النجاح — الخطأ يبقى في error ليُعرض على الشاشة */
+    suspend fun loadPlaylistNow(entity: PlaylistEntity): Boolean {
+        _loading.value = true; _error.value = null
+        val ok = runCatching {
+            val loaded = repo.loadPlaylist(entity)
+            _channels.value = loaded.channels
+            _liveCategories.value = loaded.liveCategories
+            _movies.value = loaded.movies
+            _series.value = loaded.series
+            _epg.value = loaded.epg
+            settings.lastPlaylistId = entity.id
+            if (entity.type == "XTREAM") refreshExpiryFromXtream(entity.url, entity.username, entity.password)
+            else refreshExpiryFromTrial() // M3U / ملف: تاريخ الانتهاء يبقى فترة تجريبية فقط
+            if (loaded.channels.isEmpty() && loaded.movies.isEmpty() && loaded.series.isEmpty()) {
+                throw IllegalStateException("تم الاتصال لكن لم تصل أي قنوات — تحقق من بيانات السيرفر")
+            }
+        }.onFailure { _error.value = it.message ?: "Failed to load playlist" }.isSuccess
+        _loading.value = false
+        return ok
     }
 
     /** تحميل آخر قائمة تلقائياً عند الإقلاع */
@@ -129,7 +136,7 @@ class LibanonViewModel(app: Application) : AndroidViewModel(app) {
             runCatching {
                 val id = repo.savePlaylist(p)
                 val entity = repo.getPlaylists().first { it.id == id }
-                loadPlaylist(entity)
+                loadPlaylistNow(entity)
             }.onFailure { _error.value = it.message }
             onDone()
         }
