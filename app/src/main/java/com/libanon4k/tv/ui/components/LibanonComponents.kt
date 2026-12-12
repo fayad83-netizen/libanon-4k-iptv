@@ -160,20 +160,22 @@ fun LebanonFlag(modifier: Modifier = Modifier) {
         drawRect(Color(0xFFED1C24), Offset(0f, 0f), Size(w, h * 0.25f))
         drawRect(Color.White, Offset(0f, h * 0.25f), Size(w, h * 0.50f))
         drawRect(Color(0xFFED1C24), Offset(0f, h * 0.75f), Size(w, h * 0.25f))
-        // أرزة مبسطة: جذع + طبقات مثلثة خضراء
+        // أرزة خضراء قائمة: قمم الطبقات في الأعلى وقواعدها في الأسفل
+        // (كانت مقلوبة: القمة أسفل القاعدة فظهرت الأرزة رأساً على عقب)
         val cx = w * 0.5f
         val green = Color(0xFF007A3D)
         val layers = listOf(
-            Triple(0.62f, 0.34f, 0.42f), Triple(0.70f, 0.40f, 0.50f), Triple(0.78f, 0.46f, 0.58f)
+            Triple(0.33f, 0.16f, 0.47f), Triple(0.41f, 0.21f, 0.56f), Triple(0.49f, 0.26f, 0.65f)
         )
-        layers.forEach { (top, halfW, bottom) ->
+        layers.forEach { (apex, halfW, base) ->
             drawPath(Path().apply {
-                moveTo(cx, h * top)
-                lineTo(cx + w * halfW * 0.55f, h * bottom)
-                lineTo(cx - w * halfW * 0.55f, h * bottom); close()
+                moveTo(cx, h * apex)
+                lineTo(cx + w * halfW, h * base)
+                lineTo(cx - w * halfW, h * base); close()
             }, green)
         }
-        drawRect(green, Offset(cx - w * 0.015f, h * 0.58f), Size(w * 0.03f, h * 0.08f))
+        // جذع الأرزة أسفل الطبقات
+        drawRect(green, Offset(cx - w * 0.015f, h * 0.65f), Size(w * 0.03f, h * 0.07f))
         // تموّج خفيف: خطوط ظل مائلة شفافة
         drawRect(Color(0x22000000), Offset(0f, 0f), Size(w * 0.18f, h))
     }
@@ -188,14 +190,16 @@ fun LibanonBackground(modifier: Modifier = Modifier) {
         // العلم يأخذ الثلث الأيمن
         Box(Modifier.align(Alignment.CenterEnd).fillMaxSize(0.62f)) {
             LebanonFlag(Modifier.fillMaxSize())
-            // تدرّج يدمج العلم مع الخلفية من اليسار
+            // تدرّج يدمج العلم مع الخلفية من اليسار فقط، دون تلوين الشريط الأبيض
             Box(Modifier.fillMaxSize().background(
-                Brush.horizontalGradient(listOf(
-                    LibanonColors.NavyDeep, Color.Transparent, Color.Transparent
-                ))
+                Brush.horizontalGradient(
+                    0f to LibanonColors.NavyDeep,
+                    0.35f to Color.Transparent,
+                    1f to Color.Transparent
+                )
             ))
-            // تعتيم خفيف فوق العلم ليبقى النص مقروءاً
-            Box(Modifier.fillMaxSize().background(Color(0x33050D33)))
+            // تعتيم خفيف جداً فوق العلم ليبقى النص مقروءاً دون تغيير ألوانه
+            Box(Modifier.fillMaxSize().background(Color(0x14050D33)))
         }
     }
 }
