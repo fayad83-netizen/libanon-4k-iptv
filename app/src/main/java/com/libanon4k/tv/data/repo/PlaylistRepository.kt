@@ -16,6 +16,7 @@ import com.libanon4k.tv.data.network.XtreamApi
 import com.libanon4k.tv.data.parser.EpgParser
 import com.libanon4k.tv.data.parser.M3uParser
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -106,16 +107,21 @@ class PlaylistRepository(context: Context) {
         }
     }
 
-    private suspend fun loadXtream(entity: PlaylistEntity): LoadedContent {
-        val api = XtreamApi(entity.url, entity.username, entity.password, http)
-        val auth = api.authenticate()
-        if (!auth.ok) throw IllegalStateException("Xtream login failed: ${auth.message}")
-        val liveCats = api.liveCategories()
-        val channels = api.liveStreams()
-        val movies = api.vodStreams()
-        val series = api.seriesList()
-        return LoadedContent(liveCats, channels, movies, series, emptyList())
-    }
+    private suspend fun loadXtream(entity: PlaylistEntity): LoadedContent =
+        kotlinx.coroutines.coroutineScope {
+            val api = XtreamApi(entity.url, entity.username, entity.password, http)
+            val auth = api.authenticate()
+            if (!auth.ok) throw IllegalStateException("Xtream login failed: ${auth.message}")
+            // تحميل متوازٍ بدل المتسلسل — القوائم كبيرة والانتظار كان طويلاً
+            val liveCatsD = async { api.liveCategories() }
+            val vodCatsD = async { api.vodCategories() }
+            val seriesCatsD = async { api.seriesCategories() }
+            val liveCats = liveCatsD.await()
+            val channelsD = async { api.liveStreams(categoryNames = liveCats.associate { it.id to it.name }) }
+            val moviesD = async { api.vodStreams(categoryNames = vodCatsD.await().associate { it.id to it.name }) }
+            val seriesD = async { api.seriesList(categoryNames = seriesCatsD.await().associate { it.id to it.name }) }
+            LoadedContent(liveCats, channelsD.await(), moviesD.await(), seriesD.await(), emptyList())
+        }
 
     private suspend fun loadM3u(entity: PlaylistEntity): LoadedContent {
         // رابط get.php يحتوي بيانات Xtream كاملة: جرّب واجهة Xtream أولاً
