@@ -13,8 +13,8 @@ android {
         applicationId = "com.libanon4k.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.1.0"
         // Android TV: no touchscreen required (declared in the manifest too)
     }
 
@@ -97,6 +97,9 @@ dependencies {
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
     ksp("androidx.room:room-compiler:2.6.1")
+
+    // QR code for phone entry (scan with phone camera to enter server data)
+    implementation("com.google.zxing:core:3.5.3")
 
     // Images (channel logos / posters)
     implementation("io.coil-kt:coil-compose:2.7.0")
