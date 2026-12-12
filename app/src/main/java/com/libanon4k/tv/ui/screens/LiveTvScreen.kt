@@ -2,7 +2,6 @@ package com.libanon4k.tv.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,6 +31,7 @@ import coil.compose.AsyncImage
 import com.libanon4k.tv.data.model.Channel
 import com.libanon4k.tv.data.model.EpgProgramme
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -65,7 +65,7 @@ fun LiveTvScreen(
                 item {
                     Text("Live TV", color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
-                    CategoryRow("All Channels", selectedGroup == null, false) { selectedGroup = null }
+                    CategoryRow("All Channels", selectedGroup == null, false, Modifier.initialTvFocus()) { selectedGroup = null }
                 }
                 items(categories) { cat ->
                     CategoryRow(cat, selectedGroup == cat, cat in lockedGroups) { selectedGroup = cat }
@@ -80,7 +80,7 @@ fun LiveTvScreen(
                     Row(
                         Modifier.fillMaxWidth()
                             .background(if (focused) Color(0xFF2A3FBB) else Color(0xAA0E1B6B), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
-                            .focusable().onFocusChanged { if (it.isFocused) focusedChannel = ch.id }
+                            .onFocusChanged { if (it.isFocused) focusedChannel = ch.id }
                             .clickable { onChannelClick(ch) }
                             .padding(12.dp),
                         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
@@ -106,14 +106,14 @@ fun LiveTvScreen(
 }
 
 @Composable
-private fun CategoryRow(name: String, selected: Boolean, locked: Boolean, onClick: () -> Unit) {
+private fun CategoryRow(name: String, selected: Boolean, locked: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     var focused by remember { mutableStateOf(false) }
     Text(
         text = (if (locked) "🔒 " else "") + name,
         color = Color.White, fontSize = 20.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-        modifier = Modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth()
             .background(if (selected || focused) Color(0xFF2A3FBB) else Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-            .focusable().onFocusChanged { focused = it.isFocused }
+            .onFocusChanged { focused = it.isFocused }
             .clickable { onClick() }
             .padding(12.dp)
     )
