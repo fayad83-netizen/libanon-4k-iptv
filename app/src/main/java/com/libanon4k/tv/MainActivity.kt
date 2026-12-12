@@ -85,6 +85,8 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
     val locked by vm.lockedCategories.collectAsState()
     val loading by vm.loading.collectAsState()
     val loadError by vm.error.collectAsState()
+    val allFavorites by vm.favorites.collectAsState()
+    val favoriteIds = allFavorites.map { it.itemId }.toSet()
     val lockedGroups = remember(locked) { locked.map { it.categoryId }.toSet() }
 
     // PIN dialog state — يظهر عند محاولة فتح قناة في تصنيف مقفل
@@ -178,17 +180,19 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 loading = loading,
                 loadError = loadError,
                 onRetry = { vm.loadLastPlaylistIfAny() },
+                favoriteIds = favoriteIds,
+                onToggleFavorite = { ch -> vm.toggleFavorite(ch.id, "LIVE", ch.name, ch.logoUrl, ch.streamUrl) },
                 onChannelClick = ::openChannel,
                 onBack = { nav.popBackStack() }
             )
         }
         composable(Routes.MOVIES) {
-            VodGridScreen("Movies", movies,
+            VodGridScreen("Movies", movies, favoriteIds = favoriteIds,
                 onItemClick = { nav.navigate(Routes.details("movie", it.id)) },
                 onBack = { nav.popBackStack() })
         }
         composable(Routes.SERIES) {
-            VodGridScreen("TV Series", series,
+            VodGridScreen("TV Series", series, favoriteIds = favoriteIds,
                 onItemClick = { nav.navigate(Routes.details("series", it.id)) },
                 onBack = { nav.popBackStack() })
         }
