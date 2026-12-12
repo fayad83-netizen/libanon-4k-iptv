@@ -50,6 +50,12 @@ class PlaylistRepository(context: Context) {
     }
     suspend fun isFavorite(id: String): Boolean = db.favoriteDao().exists(id)
 
+    /** مسح المفضلة وسجل متابعة المشاهدة (من الإعدادات) */
+    suspend fun clearFavoritesAndHistory() {
+        db.favoriteDao().deleteAll()
+        db.continueWatchingDao().deleteAll()
+    }
+
     fun observeContinueWatching(): Flow<List<ContinueWatchingEntity>> =
         db.continueWatchingDao().observeAll()
 
