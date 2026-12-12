@@ -11,6 +11,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -18,6 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -54,10 +58,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: LibanonViewModel = viewModel(factory = ViewModelProvider.AndroidViewModelFactory(application))
             var theme by remember { mutableStateOf(vm.settings.theme) }
-            LibanonTheme(theme = theme) {
-                Surface(Modifier.fillMaxSize()) { LibanonNav(vm, onThemeChange = { theme = it; vm.settings.theme = it }) }
+            // التصميم مرسوم باتجاه LTR كما في الصورة المرجعية؛ بدون هذا
+            // تنعكس الواجهة كلها عندما تكون لغة التلفاز عربية (RTL)
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                LibanonTheme(theme = theme) {
+                    Surface(Modifier.fillMaxSize()) { LibanonNav(vm, onThemeChange = { theme = it; vm.settings.theme = it }) }
+                }
             }
-            LaunchedEffect(Unit) { vm.loadLastPlaylistIfAny() }
+            LaunchedEffect(Unit) {
+                if (vm.settings.autoLoadLastPlaylist) vm.loadLastPlaylistIfAny()
+            }
         }
     }
 }
@@ -112,12 +122,17 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
         )
     }
 
+    LaunchedEffect(Unit) {
+        if (vm.settings.startScreen == "LIVE") nav.navigate(Routes.LIVE)
+    }
+
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
             HomeScreen(
                 isConnected = vm.isConnected,
                 expiryText = expiry.ifBlank { "—" },
                 isTrialExpiry = isTrialExpiry,
+                clock24h = vm.settings.clock24h,
                 onAddPlaylist = { nav.navigate(Routes.ADD_PLAYLIST) },
                 onChangeServer = { nav.navigate(Routes.CHANGE_SERVER) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
@@ -179,14 +194,38 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
         }
         composable(Routes.SETTINGS) {
             val lockedNames = locked.map { it.categoryName }
+            val context = LocalContext.current
             SettingsScreen(
                 currentTheme = vm.settings.theme,
                 parentalLockEnabled = vm.settings.parentalLockEnabled,
                 parentalPin = vm.settings.parentalPin,
                 lockedCategories = lockedNames,
+                bufferSeconds = vm.settings.bufferSeconds,
+                subtitlesDefault = vm.settings.subtitlesDefault,
+                clock24h = vm.settings.clock24h,
+                startScreen = vm.settings.startScreen,
+                autoLoadLastPlaylist = vm.settings.autoLoadLastPlaylist,
+                versionName = runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0).versionName
+                }.getOrNull() ?: "—",
                 onThemeChange = onThemeChange,
                 onLockEnabledChange = { vm.settings.parentalLockEnabled = it },
                 onPinChange = { vm.settings.parentalPin = it },
+                onBufferChange = { vm.settings.bufferSeconds = it },
+                onSubtitlesDefaultChange = { vm.settings.subtitlesDefault = it },
+                onClock24hChange = { vm.settings.clock24h = it },
+                onStartScreenChange = { vm.settings.startScreen = it },
+                onAutoLoadChange = { vm.settings.autoLoadLastPlaylist = it },
+                onClearFavoritesAndHistory = { vm.clearFavoritesAndHistory() },
+                onClearCache = {
+                    CoroutineScope(Dispatchers.IO).launch {
+                        runCatching {
+                            coil.Coil.imageLoader(context).memoryCache?.clear()
+                            coil.Coil.imageLoader(context).diskCache?.clear()
+                            context.cacheDir.deleteRecursively()
+                        }
+                    }
+                },
                 onUnlockCategory = { name ->
                     val id = locked.firstOrNull { it.categoryName == name }?.categoryId ?: return@SettingsScreen
                     CoroutineScope(Dispatchers.IO).launch { vm.repo.setCategoryLocked(id, name, false) }
