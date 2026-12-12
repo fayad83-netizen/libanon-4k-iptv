@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.libanon4k.tv.data.model.ActivationState
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,7 +55,7 @@ fun DeviceScreen(state: ActivationState, onActivatePlaceholder: () -> Unit, onBa
         Spacer(Modifier.height(24.dp))
         Button(onClick = onActivatePlaceholder) { Text("Activate (placeholder — no payment)") }
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onBack) { Text("Back") }
+        Button(onClick = onBack, modifier = Modifier.initialTvFocus()) { Text("Back") }
     }
     }
 }
