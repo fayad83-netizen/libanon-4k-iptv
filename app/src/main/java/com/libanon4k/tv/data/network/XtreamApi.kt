@@ -113,19 +113,19 @@ class XtreamApi(
         }
     }
 
-    suspend fun liveStreams(categoryId: String? = null): List<Channel> {
+    suspend fun liveStreams(categoryId: String? = null, categoryNames: Map<String, String> = emptyMap()): List<Channel> {
         val extra = if (categoryId != null) mapOf("category_id" to categoryId) else emptyMap()
         val arr = getArray(api("get_live_streams", extra))
         return (0 until arr.length()).mapNotNull { i ->
             val o = arr.optJSONObject(i) ?: return@mapNotNull null
             val streamId = o.optString("stream_id")
-            val ext = o.optString("stream_type", "ts").ifBlank { "ts" }
+            // stream_type يرجع "live" وليس امتداداً — رابط التشغيل الصحيح ينتهي بـ .ts
             Channel(
                 id = streamId,
                 name = o.optString("name"),
-                group = o.optString("category_id"),
+                group = categoryNames[o.optString("category_id")] ?: o.optString("category_id"),
                 logoUrl = o.optString("stream_icon"),
-                streamUrl = "$base/live/${enc(username)}/${enc(password)}/$streamId.$ext",
+                streamUrl = "$base/live/${enc(username)}/${enc(password)}/$streamId.ts",
                 epgChannelId = o.optString("epg_channel_id"),
             )
         }
@@ -139,7 +139,7 @@ class XtreamApi(
         }
     }
 
-    suspend fun vodStreams(categoryId: String? = null): List<VodItem> {
+    suspend fun vodStreams(categoryId: String? = null, categoryNames: Map<String, String> = emptyMap()): List<VodItem> {
         val extra = if (categoryId != null) mapOf("category_id" to categoryId) else emptyMap()
         val arr = getArray(api("get_vod_streams", extra))
         return (0 until arr.length()).mapNotNull { i ->
@@ -159,6 +159,7 @@ class XtreamApi(
                 duration = o.optString("duration"),
                 streamUrl = "$base/movie/${enc(username)}/${enc(password)}/$streamId.$ext",
                 categoryId = o.optString("category_id"),
+                categoryName = categoryNames[o.optString("category_id")] ?: "",
             )
         }
     }
@@ -171,7 +172,7 @@ class XtreamApi(
         }
     }
 
-    suspend fun seriesList(categoryId: String? = null): List<VodItem> {
+    suspend fun seriesList(categoryId: String? = null, categoryNames: Map<String, String> = emptyMap()): List<VodItem> {
         val extra = if (categoryId != null) mapOf("category_id" to categoryId) else emptyMap()
         val arr = getArray(api("get_series", extra))
         return (0 until arr.length()).mapNotNull { i ->
@@ -187,6 +188,7 @@ class XtreamApi(
                 rating = o.optString("rating"),
                 genre = o.optString("genre"),
                 categoryId = o.optString("category_id"),
+                categoryName = categoryNames[o.optString("category_id")] ?: "",
             )
         }
     }
