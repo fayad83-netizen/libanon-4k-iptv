@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -47,6 +48,9 @@ fun LiveTvScreen(
     channels: List<Channel>,
     epgForChannel: (String) -> List<EpgProgramme>,
     lockedGroups: Set<String>,
+    loading: Boolean = false,
+    loadError: String? = null,
+    onRetry: () -> Unit = {},
     onChannelClick: (Channel) -> Unit,
     onBack: () -> Unit,
 ) {
@@ -74,7 +78,22 @@ fun LiveTvScreen(
             Spacer(Modifier.width(24.dp))
             // القنوات
             LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (shown.isEmpty()) item { Text("No channels yet — add a playlist from the home screen.", color = Color.White, fontSize = 20.sp) }
+                if (shown.isEmpty()) item {
+                    Column {
+                        when {
+                            loading -> Text("⏳ جارٍ تحميل القنوات من السيرفر… انتظر قليلاً",
+                                color = Color(0xFFFFF176), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            !loadError.isNullOrBlank() -> {
+                                Text("⚠️ لم تُحمَّل القنوات:", color = Color(0xFFFF8A80), fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                                Spacer(Modifier.height(8.dp))
+                                Text(loadError, color = Color.White, fontSize = 19.sp)
+                                Spacer(Modifier.height(16.dp))
+                                Button(onClick = onRetry) { Text("إعادة المحاولة") }
+                            }
+                            else -> Text("No channels yet — add a playlist from the home screen.", color = Color.White, fontSize = 20.sp)
+                        }
+                    }
+                }
                 items(shown) { ch ->
                     val focused = focusedChannel == ch.id
                     Row(
