@@ -3,6 +3,9 @@ package com.libanon4k.tv.ui.screens
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,11 +21,15 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -32,7 +39,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.libanon4k.tv.data.model.Playlist
 import com.libanon4k.tv.data.model.PlaylistType
+import com.google.zxing.BarcodeFormat
+import com.google.zxing.MultiFormatWriter
 import com.libanon4k.tv.data.network.XtreamApi
+import com.libanon4k.tv.data.phone.PhoneEntryServer
 import com.libanon4k.tv.ui.components.LibanonBackground
 import com.libanon4k.tv.ui.components.initialTvFocus
 
@@ -75,8 +85,10 @@ fun AddPlaylistScreen(
             Spacer(Modifier.height(16.dp))
             RowButtons(mode) { mode = it }
             Spacer(Modifier.height(16.dp))
-            OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Playlist name") })
-            Spacer(Modifier.height(12.dp))
+            if (mode != "phone") {
+                OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Playlist name") })
+                Spacer(Modifier.height(12.dp))
+            }
             when (mode) {
                 "m3u_url" -> {
                     // شاشة إرشاد عربية لخطوة M3U — تظهر عند اختيار ADD PLAYLIST ثم M3U URL
@@ -102,6 +114,7 @@ fun AddPlaylistScreen(
                     Spacer(Modifier.height(12.dp))
                     OutlinedTextField(epgUrl, { epgUrl = it }, Modifier.fillMaxWidth(), label = { Text("EPG XMLTV URL (optional)") })
                 }
+                "phone" -> PhoneEntryPanel(onSave)
                 "m3u_file" -> {
                     Button(onClick = { filePicker.launch("audio/x-mpegurl") }) { Text("Choose M3U file") }
                     if (fileName.isNotBlank()) Text("Selected: $fileName (${fileContent.length} chars)", color = Color.White)
@@ -118,7 +131,7 @@ fun AddPlaylistScreen(
             }
             error?.let { Text(it, color = Color.Red, fontSize = 18.sp) }
             Spacer(Modifier.height(24.dp))
-            Button(onClick = {
+            if (mode != "phone") Button(onClick = {
                 val playlistName = name.ifBlank { "My Playlist" }
                 when (mode) {
                     "m3u_url" -> {
@@ -153,5 +166,69 @@ private fun RowButtons(mode: String, onMode: (String) -> Unit) {
         Button(onClick = { onMode("m3u_url") }, modifier = Modifier.initialTvFocus()) { Text(if (mode == "m3u_url") "● M3U URL" else "M3U URL") }
         Spacer(Modifier.width(8.dp))
         Button(onClick = { onMode("m3u_file") }) { Text(if (mode == "m3u_file") "● M3U File" else "M3U File") }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = { onMode("phone") }) { Text(if (mode == "phone") "● 📱 From Phone" else "📱 From Phone") }
+    }
+}
+
+
+/**
+ * إدخال السيرفر من الهاتف: يعرض رمز QR ورابطاً محلياً؛ الهاتف على نفس
+ * Wi-Fi يفتح الصفحة ويُدخل البيانات، فتصل هنا وتُحفظ كأي قائمة أخرى.
+ */
+@Composable
+private fun PhoneEntryPanel(onSave: (Playlist) -> Unit) {
+    var url by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf("بانتظار إدخال البيانات من الهاتف…") }
+    DisposableEffect(Unit) {
+        val server = PhoneEntryServer { playlist ->
+            val valid = playlist.type != PlaylistType.XTREAM || XtreamApi.isValidServerUrl(playlist.url)
+            if (valid) {
+                Handler(Looper.getMainLooper()).post {
+                    status = "تم الاستلام ✅ جارٍ الحفظ والتحميل…"
+                    onSave(playlist)
+                }
+            }
+            valid
+        }
+        url = server.start()
+        if (url == null) status = "تعذّر بدء خادم الهاتف — تأكد أن التلفاز متصل بـ Wi-Fi."
+        onDispose { server.stop() }
+    }
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        url?.let { QrCode(it, Modifier.width(280.dp).height(280.dp)) }
+        Spacer(Modifier.width(36.dp))
+        Column {
+            Text("📱 إدخال السيرفر من الهاتف", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text("١. وصّل الهاتف بنفس شبكة Wi-Fi الخاصة بالتلفاز", color = Color.White, fontSize = 19.sp)
+            Text("٢. امسح رمز QR بكاميرا الهاتف، أو افتح الرابط التالي في المتصفح:", color = Color.White, fontSize = 19.sp)
+            Spacer(Modifier.height(8.dp))
+            Text(url ?: "—", color = Color(0xFF9DB4FF), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(12.dp))
+            Text("٣. أدخل بيانات Xtream أو رابط M3U في الهاتف واضغط «إرسال إلى التلفاز»", color = Color.White, fontSize = 19.sp)
+            Spacer(Modifier.height(16.dp))
+            Text(status, color = Color(0xFFFFF176), fontSize = 19.sp)
+        }
+    }
+}
+
+/** رمز QR مرسوم بـ Canvas من مصفوفة ZXing */
+@Composable
+private fun QrCode(content: String, modifier: Modifier = Modifier) {
+    val matrix = remember(content) {
+        runCatching { MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, 0, 0) }.getOrNull()
+    }
+    Canvas(modifier.background(Color.White, RoundedCornerShape(12.dp)).padding(12.dp)) {
+        val m = matrix ?: return@Canvas
+        val cellW = size.width / m.width
+        val cellH = size.height / m.height
+        for (x in 0 until m.width) for (y in 0 until m.height) {
+            if (m[x, y]) drawRect(
+                Color.Black,
+                Offset(x * cellW, y * cellH),
+                Size(cellW + 1f, cellH + 1f)
+            )
+        }
     }
 }
