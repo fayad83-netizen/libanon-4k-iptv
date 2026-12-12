@@ -13,8 +13,8 @@ android {
         applicationId = "com.libanon4k.tv"
         minSdk = 23
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.2.1"
         // Android TV: no touchscreen required (declared in the manifest too)
     }
 
