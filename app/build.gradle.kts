@@ -23,7 +23,7 @@ android {
     // برسالة «حزمة التثبيت تتعارض مع حزمة حالية». هذا مفتاح تجربة فقط
     // (كلمة المرور القياسية android) وليس مفتاح إصدار نهائي.
     signingConfigs {
-        create("debug") {
+        create("stableDebug") {
             storeFile = file("debug.keystore")
             storeType = "PKCS12"
             storePassword = "android"
@@ -46,7 +46,7 @@ android {
             // الجديد يُثبّت حتى لو بقيت النسخة القديمة، والتوقيع الثابت
             // أعلاه يجعل كل التحديثات القادمة تُثبّت فوقها مباشرة.
             applicationIdSuffix = ".test"
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("stableDebug")
         }
     }
 
