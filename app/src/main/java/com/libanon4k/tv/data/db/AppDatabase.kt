@@ -88,6 +88,9 @@ interface FavoriteDao {
 
     @Query("DELETE FROM favorites WHERE itemId = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM favorites")
+    suspend fun deleteAll()
 }
 
 @Dao
@@ -103,6 +106,9 @@ interface ContinueWatchingDao {
 
     @Query("DELETE FROM continue_watching WHERE itemId = :id")
     suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM continue_watching")
+    suspend fun deleteAll()
 }
 
 @Dao
