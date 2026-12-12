@@ -2,7 +2,6 @@ package com.libanon4k.tv.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +35,7 @@ import com.libanon4k.tv.data.model.CategoryType
 import com.libanon4k.tv.data.model.Episode
 import com.libanon4k.tv.data.model.VodItem
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 
 /** شبكة أفلام / مسلسلات مع بحث — بوسترات، عنوان، سنة وتقييم */
 @Composable
@@ -54,7 +54,7 @@ fun VodGridScreen(
         Column(Modifier.fillMaxSize().padding(48.dp)) {
             Text(title, color = Color.White, fontSize = 32.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(12.dp))
-            OutlinedTextField(query, { query = it }, Modifier.width(480.dp), label = { Text("Search…") })
+            OutlinedTextField(query, { query = it }, Modifier.width(480.dp).initialTvFocus(), label = { Text("Search…") })
             Spacer(Modifier.height(16.dp))
             if (filtered.isEmpty()) {
                 Text("No items yet — add an Xtream playlist to see movies & series.", color = Color.White, fontSize = 20.sp)
@@ -63,7 +63,7 @@ fun VodGridScreen(
                     items(filtered) { item ->
                         var focused by remember { mutableStateOf(false) }
                         Column(
-                            Modifier.focusable().onFocusChanged { focused = it.isFocused }
+                            Modifier.onFocusChanged { focused = it.isFocused }
                                 .clickable { onItemClick(item) }
                                 .background(if (focused) Color(0xFF2A3FBB) else Color(0xAA0E1B6B), androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
                                 .padding(8.dp)
@@ -108,10 +108,10 @@ fun VodDetailsScreen(
             Spacer(Modifier.height(20.dp))
             androidx.compose.foundation.layout.Row {
                 if (item.type == CategoryType.MOVIE) {
-                    Button(onClick = { onPlayMovie(item) }) { Text("▶ Play") }
+                    Button(onClick = { onPlayMovie(item) }, modifier = Modifier.initialTvFocus()) { Text("▶ Play") }
                 }
                 Spacer(Modifier.width(12.dp))
-                Button(onClick = onToggleFavorite) { Text(if (isFavorite) "★ Remove from Favorites" else "☆ Add to Favorites") }
+                Button(onClick = onToggleFavorite, modifier = if (item.type == CategoryType.SERIES) Modifier.initialTvFocus() else Modifier) { Text(if (isFavorite) "★ Remove from Favorites" else "☆ Add to Favorites") }
                 Spacer(Modifier.width(12.dp))
                 Button(onClick = onBack) { Text("Back") }
             }
