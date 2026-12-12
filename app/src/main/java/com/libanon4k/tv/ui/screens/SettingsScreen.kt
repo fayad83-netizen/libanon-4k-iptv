@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.libanon4k.tv.data.model.AppTheme
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 
 /**
  * الإعدادات: 3 سمات، رمز PIN الأبوي وتفعيل القفل، قفل تصنيفات،
@@ -46,8 +47,8 @@ fun SettingsScreen(
             Spacer(Modifier.height(20.dp))
             Text("Theme", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             androidx.compose.foundation.layout.Row {
-                AppTheme.entries.forEach { t ->
-                    Button(onClick = { onThemeChange(t) }) { Text(if (t == currentTheme) "● ${t.label}" else t.label) }
+                AppTheme.entries.forEachIndexed { index, t ->
+                    Button(onClick = { onThemeChange(t) }, modifier = if (index == 0) Modifier.initialTvFocus() else Modifier) { Text(if (t == currentTheme) "● ${t.label}" else t.label) }
                     Spacer(Modifier.padding(6.dp))
                 }
             }
