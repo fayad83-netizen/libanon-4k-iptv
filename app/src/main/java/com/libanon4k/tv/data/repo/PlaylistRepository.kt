@@ -29,9 +29,19 @@ import java.util.concurrent.TimeUnit
 class PlaylistRepository(context: Context) {
 
     private val db = AppDatabase.get(context)
+    // بعض سيرفرات IPTV ترفض طلبات OkHttp الافتراضية (مثل HTTP 884)،
+    // فنرسل User-Agent مثل مشغلات IPTV المعروفة
     private val http = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            chain.proceed(
+                chain.request().newBuilder()
+                    .header("User-Agent", "IPTVSmartersPlayer")
+                    .header("Accept", "*/*")
+                    .build()
+            )
+        }
         .build()
 
     // ---- Playlists (Room) ----
@@ -108,6 +118,12 @@ class PlaylistRepository(context: Context) {
     }
 
     private suspend fun loadM3u(entity: PlaylistEntity): LoadedContent {
+        // رابط get.php يحتوي بيانات Xtream كاملة: جرّب واجهة Xtream أولاً
+        // (تعطي قنوات + أفلام + مسلسلات وتتجاوز رفض تحميل ملف M3U)،
+        // وإن فشلت ارجع لتحميل ملف M3U نفسه
+        xtreamFromGetPhp(entity.url)?.let { xtreamEntity ->
+            runCatching { return loadXtream(xtreamEntity) }
+        }
         // ملف M3U مستورد محلياً (مسار ملف) أو رابط http(s)
         val content = if (entity.url.startsWith("/") || entity.url.startsWith("file://")) {
             withContext(Dispatchers.IO) {
@@ -123,10 +139,29 @@ class PlaylistRepository(context: Context) {
         return LoadedContent(parsed.categories, parsed.channels, emptyList(), emptyList(), epg)
     }
 
+    /** استخراج بيانات Xtream من رابط get.php?username=..&password=.. إن وُجدت */
+    private fun xtreamFromGetPhp(url: String): PlaylistEntity? {
+        if (!url.contains("get.php")) return null
+        val uri = runCatching { java.net.URI(url) }.getOrNull() ?: return null
+        val params = uri.rawQuery?.split('&')?.mapNotNull { pair ->
+            val i = pair.indexOf('=')
+            if (i < 0) null else pair.substring(0, i) to
+                java.net.URLDecoder.decode(pair.substring(i + 1), "UTF-8")
+        }?.toMap() ?: return null
+        val user = params["username"]?.takeIf { it.isNotBlank() } ?: return null
+        val pass = params["password"]?.takeIf { it.isNotBlank() } ?: return null
+        val base = "${uri.scheme}://${uri.authority}"
+        return PlaylistEntity(0, "Xtream", PlaylistType.XTREAM.name, base, user, pass, "")
+    }
+
     suspend fun downloadText(url: String): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).build()
         http.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} for $url")
+            // لا نعرض الرابط كاملاً في الخطأ حتى لا تظهر كلمة المرور على الشاشة
+            if (!resp.isSuccessful) {
+                val host = runCatching { java.net.URI(url).host }.getOrNull() ?: "السيرفر"
+                throw IllegalStateException("HTTP ${resp.code} من $host")
+            }
             resp.body?.string() ?: ""
         }
     }
@@ -134,7 +169,7 @@ class PlaylistRepository(context: Context) {
     private fun downloadStream(url: String) = run {
         val req = Request.Builder().url(url).build()
         val resp = http.newCall(req).execute()
-        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} for $url")
+        if (!resp.isSuccessful) throw IllegalStateException("HTTP ${resp.code} من السيرفر")
         resp.body!!.byteStream()
     }
 
