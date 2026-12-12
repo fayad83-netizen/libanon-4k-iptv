@@ -31,6 +31,7 @@ import com.libanon4k.tv.data.model.Episode
 import com.libanon4k.tv.data.model.VodItem
 import com.libanon4k.tv.data.network.XtreamApi
 import com.libanon4k.tv.ui.LibanonViewModel
+import com.libanon4k.tv.ui.components.initialTvFocus
 import com.libanon4k.tv.ui.navigation.Routes
 import com.libanon4k.tv.ui.screens.AddPlaylistScreen
 import com.libanon4k.tv.ui.screens.CatchUpScreen
@@ -95,7 +96,7 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 Column {
                     Text("This category is locked. Enter the 4-digit PIN.")
                     OutlinedTextField(pinInput, { if (it.length <= 4 && it.all { c -> c.isDigit() }) pinInput = it },
-                        label = { Text("PIN") })
+                        modifier = Modifier.initialTvFocus(), label = { Text("PIN") })
                     if (pinError) Text("Wrong PIN", color = androidx.compose.ui.graphics.Color.Red)
                 }
             },
