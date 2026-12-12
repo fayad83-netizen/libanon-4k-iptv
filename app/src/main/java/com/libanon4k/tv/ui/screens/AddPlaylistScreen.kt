@@ -34,6 +34,7 @@ import com.libanon4k.tv.data.model.Playlist
 import com.libanon4k.tv.data.model.PlaylistType
 import com.libanon4k.tv.data.network.XtreamApi
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 
 /**
  * إضافة قائمة تشغيل — 3 طرق:
@@ -149,7 +150,7 @@ private fun RowButtons(mode: String, onMode: (String) -> Unit) {
     androidx.compose.foundation.layout.Row {
         Button(onClick = { onMode("xtream") }) { Text(if (mode == "xtream") "● Xtream Codes" else "Xtream Codes") }
         Spacer(Modifier.width(8.dp))
-        Button(onClick = { onMode("m3u_url") }) { Text(if (mode == "m3u_url") "● M3U URL" else "M3U URL") }
+        Button(onClick = { onMode("m3u_url") }, modifier = Modifier.initialTvFocus()) { Text(if (mode == "m3u_url") "● M3U URL" else "M3U URL") }
         Spacer(Modifier.width(8.dp))
         Button(onClick = { onMode("m3u_file") }) { Text(if (mode == "m3u_file") "● M3U File" else "M3U File") }
     }
