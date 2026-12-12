@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.libanon4k.tv.data.model.EpgProgramme
 import com.libanon4k.tv.ui.components.LibanonBackground
+import com.libanon4k.tv.ui.components.initialTvFocus
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,7 +54,7 @@ fun CatchUpScreen(
                     }
                 }
             }
-            Button(onClick = onBack) { Text("Back") }
+            Button(onClick = onBack, modifier = Modifier.initialTvFocus()) { Text("Back") }
         }
     }
 }
