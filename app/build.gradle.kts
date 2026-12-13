@@ -1,52 +1,75 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
-    id("com.android.application")
-    id("org.jetbrains.kotlin.android")
-    id("org.jetbrains.kotlin.plugin.compose")
-    id("com.google.devtools.ksp")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
 }
 
+// TMDB bearer token is read from local.properties (git-ignored). If missing, the TMDB
+// integration silently disables itself — the rest of the app keeps working.
+val localProps: Properties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) FileInputStream(file).use { load(it) }
+}
+val tmdbBearerToken: String = localProps.getProperty("TMDB_BEARER_TOKEN", "")
+
 android {
-    namespace = "com.libanon4k.tv"
-    compileSdk = 35
+    namespace = "nl.vanvrouwerff.iptv"
+    compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.libanon4k.tv"
-        minSdk = 23
+        applicationId = "com.libanon4k.serff"
+        minSdk = 29
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.2.3"
-        // Android TV: no touchscreen required (declared in the manifest too)
+        versionCode = 10
+        versionName = "2.0.0"
+
+        buildConfigField("String", "TMDB_BEARER_TOKEN", "\"$tmdbBearerToken\"")
     }
 
-    // توقيع ثابت لنسخ التجربة: بدون هذا يولّد كل جهاز بناء (GitHub Actions)
-    // مفتاح debug جديداً، فيرفض التلفاز تثبيت النسخة الجديدة فوق القديمة
-    // برسالة «حزمة التثبيت تتعارض مع حزمة حالية». هذا مفتاح تجربة فقط
-    // (كلمة المرور القياسية android) وليس مفتاح إصدار نهائي.
+    signingConfigs {
+        // Release keystore from local.properties; without it release builds fall back to the
+        // debug key (fine for sideloading, not for distribution).
+        val storeFilePath = localProps.getProperty("RELEASE_STORE_FILE")
+        if (!storeFilePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = rootProject.file(storeFilePath)
+                storePassword = localProps.getProperty("RELEASE_STORE_PASSWORD")
+                keyAlias = localProps.getProperty("RELEASE_KEY_ALIAS")
+                keyPassword = localProps.getProperty("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     signingConfigs {
         create("stableDebug") {
             storeFile = file("debug.keystore")
-            storeType = "PKCS12"
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
+            storeType = "PKCS12"
         }
     }
 
     buildTypes {
-        release {
+        debug {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("stableDebug")
+        }
+        release {
+            // R8 + resource shrinking shave significant size off the APK and remove a chunk
+            // of dead code that would otherwise slow class loading on the Formuler. Rules
+            // for serialization, Retrofit, Room, Media3, etc. live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
-        }
-        debug {
-            // حزمة تجربة جديدة (.test بدل .debug): النسخ السابقة وُقّعت
-            // بمفاتيح مختلفة وبقيت على التلفاز فتعارض التثبيت. الاسم
-            // الجديد يُثبّت حتى لو بقيت النسخة القديمة، والتوقيع الثابت
-            // أعلاه يجعل كل التحديثات القادمة تُثبّت فوقها مباشرة.
-            applicationIdSuffix = ".test"
-            signingConfig = signingConfigs.getByName("stableDebug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
@@ -54,13 +77,24 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+
     kotlinOptions {
         jvmTarget = "17"
+        freeCompilerArgs += listOf(
+            "-opt-in=androidx.tv.material3.ExperimentalTvMaterial3Api",
+            "-opt-in=androidx.tv.foundation.ExperimentalTvFoundationApi",
+        )
     }
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = libs.versions.compose.compiler.get()
+    }
+
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -68,49 +102,53 @@ android {
     }
 }
 
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
-    val composeBom = platform("androidx.compose:compose-bom:2024.09.00")
-    implementation(composeBom)
-    androidTestImplementation(composeBom)
+    implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.kotlinx.serialization.json)
 
-    // Core + Activity
-    implementation("androidx.core:core-ktx:1.13.1")
-    implementation("androidx.activity:activity-compose:1.9.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.4")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4")
-    implementation("androidx.navigation:navigation-compose:2.7.7")
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
 
-    // Compose for TV — 10-foot UI, D-pad focus handling
-    implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
-    implementation("androidx.tv:tv-material:1.0.0")
-    implementation("androidx.tv:tv-foundation:1.0.0")
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.foundation)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons.extended)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
 
-    // Media3 ExoPlayer — playback (HLS / DASH / TS / RTMP via progressive source)
-    implementation("androidx.media3:media3-exoplayer:1.3.1")
-    implementation("androidx.media3:media3-exoplayer-hls:1.3.1")
-    implementation("androidx.media3:media3-exoplayer-dash:1.3.1")
-    implementation("androidx.media3:media3-ui:1.3.1")
-    implementation("androidx.media3:media3-common:1.3.1")
+    implementation(libs.tv.foundation)
+    implementation(libs.tv.material)
 
-    // Room — favourites, continue-watching, playlists, PIN lock (local only)
-    implementation("androidx.room:room-runtime:2.6.1")
-    implementation("androidx.room:room-ktx:2.6.1")
-    ksp("androidx.room:room-compiler:2.6.1")
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.exoplayer.dash)
+    implementation(libs.media3.ui)
+    implementation(libs.media3.datasource.okhttp)
 
-    // QR code for phone entry (scan with phone camera to enter server data)
-    implementation("com.google.zxing:core:3.5.3")
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
-    // Images (channel logos / posters)
-    implementation("io.coil-kt:coil-compose:2.7.0")
+    implementation(libs.retrofit)
+    implementation(libs.retrofit.kotlinx.serialization)
+    implementation(libs.okhttp)
+    implementation(libs.okhttp.logging)
 
-    // Networking (M3U / Xtream / XMLTV EPG over HTTP)
-    implementation("com.squareup.okhttp3:okhttp:4.12.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    implementation(libs.datastore.preferences)
 
-    // Tests
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
+    implementation(libs.coil.compose)
+
+    implementation(libs.work.runtime.ktx)
+
+    implementation(libs.youtube.player.core)
+    implementation(libs.zxing.core)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
 }
