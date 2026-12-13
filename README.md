@@ -1,227 +1,325 @@
-# IPTV Player for Android TV
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="extras/brand/app-logos/logo_eggshell_light.png">
+    <img src="extras/brand/app-logos/logo_eggshell.png" alt="OwnTV" width="360">
+  </picture>
+</p>
 
-A lightweight, open-source IPTV player for Android TV 10+, built natively in
-Kotlin with Compose for TV and Media3/ExoPlayer. Plays live channels, movies
-and series from **M3U** playlists and **Xtream Codes** providers, with a
-remote-friendly UI, optional EPG, and optional TMDB metadata enrichment.
+<p align="center">
+  <b>Your own IPTV player for Android TV</b><br>
+  <sub>Fast · modern · remote-first — bring your own M3U, Xtream or Stalker (MAC) sources</sub>
+</p>
 
-Originally tuned for the **Formuler Z10 Pro Max**, but runs on any Android TV
-device with API 29 or higher.
+<p align="center">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Android%20TV-3DDC84?logo=android&logoColor=white">
+  <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-2.4.20-7F52FF?logo=kotlin&logoColor=white">
+  <img alt="Compose for TV" src="https://img.shields.io/badge/Jetpack%20Compose-for%20TV-4285F4?logo=jetpackcompose&logoColor=white">
+  <img alt="Player" src="https://img.shields.io/badge/engines-libmpv%20%2B%20ExoPlayer-FB8C00">
+  <img alt="License" src="https://img.shields.io/badge/license-GPLv3-blue">
+  <img alt="Built with the help of AI" src="https://img.shields.io/badge/built%20with-the%20help%20of%20AI-8A2BE2">
+  <a href="https://hosted.weblate.org/engage/owntv/">
+    <img alt="Translation status" src="https://hosted.weblate.org/widget/owntv/svg-badge.svg">
+  </a>
+</p>
 
-> **Disclaimers.** This project is an independent community app, **not
-> affiliated with or endorsed by Formuler**. "Formuler" and "Z10 Pro Max" are
-> trademarks of their respective owners. The app is a media player — it ships
-> no channels, no streams and no credentials. You are responsible for the
-> legality of the sources you connect to it. Piracy is not supported.
+<p align="center">
+  <a href="https://github.com/ahXN00/OwnTV/actions/workflows/android.yml">
+    <img alt="Android CI" src="https://github.com/ahXN00/OwnTV/actions/workflows/android.yml/badge.svg">
+  </a>
+</p>
 
-## Features
+---
+OwnTV is a native **Android TV** IPTV **player**, built with Kotlin and Jetpack Compose for TV. It
+runs **two playback engines** — libmpv (FFmpeg) for the widest compatibility, ExoPlayer (Media3) for
+near-instant Live TV — and it is a *player only*: you bring your own **Xtream** login, **M3U**
+playlist (URL or a local file) or **Stalker/Ministra** portal.
 
-### Sources
-- **M3U / M3U8** playlists (extended format with `tvg-*` and `group-title`).
-- **Xtream Codes** accounts (live, VOD, series) via a typed Retrofit client.
-- Unified `Channel` model (`TV`, `MOVIE`, `SERIES`) so the rest of the app
-  doesn't care where the data came from.
-- Local Room cache with ETag / Last-Modified awareness — refreshes fire only
-  when the upstream playlist actually changed.
-- Manual refresh and optional scheduled nightly refresh via WorkManager.
+> ⚠️ OwnTV ships **no** channels, playlists, subscriptions or streams. You are responsible for the
+> sources you add.
 
-### Live TV
-- Category rails and an "All channels" grid.
-- D-pad navigation, Play/Pause, Channel Up/Down, numeric channel entry.
-- Audio track and subtitle selection, with adjustable subtitle delay.
-- Stream stats overlay (resolution, bitrate, codec, buffer, dropped frames).
-- Now/Next from XMLTV EPG when the provider exposes it.
+Open source, GPLv3, original code, built with the help of AI. **Android TV only** — leanback
+launcher, D-pad first.
 
-### Movies & Series (VOD)
-- Dedicated detail screens for movies and for series (seasons → episodes).
-- Resume playback per profile, with a "Continue watching" rail on the home
-  screen.
-- "My list" favourites and a "Related" rail on detail pages.
-- Recent-search history and on-screen voice input (where the device supports
-  it).
+> ### 📖 New here? **[User Guide →](extras/USER_GUIDE.md)**
+> Every feature, where to find it, and the remote shortcuts — on one page.
 
-### Profiles
-- Multiple user profiles, each with its own favourites, watch progress and
-  recent searches. A `default` profile is seeded so single-user setups need no
-  configuration.
+---
 
-### TMDB enrichment (optional)
-- Posters, overviews, popularity ranking and a "Popular now" rail.
-- Entirely optional — without a TMDB token the feature silently disables and
-  the rest of the app keeps working.
+## 💬 Community
 
-### Player
-- Media3 / ExoPlayer with HLS, DASH and progressive TS support.
-- Adaptive playback with explicit audio-capability detection for the set-top
-  box's HDMI audio path.
-- Configurable aspect ratio (Fit / Fill / Zoom).
-- Remote-friendly overlay panels for audio, subtitles and info, all reachable
-  through the coloured remote buttons.
+Questions, ideas, bug reports — **join the OwnTV Telegram group:**
 
-## Requirements
+### 👉 [t.me/owntvplayer](https://t.me/owntvplayer)
 
-| | |
-|---|---|
-| Device | Android TV 10+ (API 29), D-pad remote |
-| JDK to build | 17 or 21 (AGP 8.5.2 does not support JDK 25) |
-| An IPTV source | An M3U URL **or** Xtream Codes credentials |
-| TMDB token | Optional — only for posters & metadata |
+<a href="https://t.me/owntvplayer"><img src="extras/qr-codes/telegram_qr_code.jpg" alt="Scan to join the OwnTV Telegram group" width="150"></a>
 
-## Building
+---
 
-Copy `local.properties.example` to `local.properties` and point `sdk.dir` at
-your Android SDK (the file is git-ignored, so secrets stay local). Then:
+## ✨ Features
 
-```sh
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
+### 🎬 Playback
+
+- Browse **SMB and WebDAV** shares, choose one device or server folder for downloads and recordings.
+- Turn on certificate checks for HTTPS playback in mpv under **Network**.
+- **Two engines** — mpv for compatibility, ExoPlayer for instant Live TV, with automatic fallback and a per-channel override
+- **4K HDR** direct rendering, optional auto frame-rate matching, surround sound with a stereo safety net, 150% volume boost
+- **Subtitles** — text, image and closed captions, plus OpenSubtitles search and local files
+- **Skip intro, recap, end credits and preview** in films and series — a button or automatically, from [TheIntroDB](https://theintrodb.org/)
+- Resume, next-episode auto-play, mini-player/PiP, picture-in-picture when you press Home, audio-only mode, live stream-info overlay
+- One **Channel numbers** switch for the Guide, previews, player, Search and channel pickers
+- Reset saved zoom and volume for one profile without changing anyone else’s settings
+- Media-session transport keys and proper audio focus — it behaves like a TV app
+- An **error log you can export** for any stream that misbehaves
+
+### 🧭 Browse
+- **Home** with Continue Watching and **Now Trending** (TMDB rankings matched to what your provider can actually play)
+- Live TV · Movies · Series · Downloads · Guide, with per-profile row order, Favorites, History and search
+  (voice search where the TV has a speech recogniser)
+- **Multiple playlists** at once, with provider labels everywhere they could be confused
+- Rename, hide, reorder and combine categories; bulk rename rules
+- **TMDB** posters, plots, cast and trailers in 40 languages — scales to ~50k channels / ~168k movies
+- **Two layouts for Movies & Series** — the classic three panels, or **Cinematic**: the focused title's artwork full-bleed behind the whole screen, with its details and cast above a wide poster grid
+- Adjustable panel widths per section, including hiding the preview pane entirely
+
+### 📥 Sources & EPG
+- **Xtream**, **M3U** and **Stalker/Ministra** — add any of them from your phone over Wi-Fi (QR + PIN)
+- **TV Guide** (XMLTV) with a live Now marker, multiple guide sources and automatic channel matching
+- **Catch-up TV** up to 7 days, live rewind, and *Go back to…* even for channels with no guide
+- Guide time offset, per-source guide logos, per-channel EPG fixes
+- **Protected (DRM) channels** — Widevine and ClearKey, read from the playlist, nothing to configure
+- Custom **DNS** (Google, Cloudflare, Quad9, DoH or your own)
+
+### ⏺️ Recording & Multiview
+- Record live TV from the guide, the channel list or while watching — including every showing of a programme
+- **Multiview** — up to four channels at once, with one carrying the sound
+- OwnTV measures how many streams your provider allows and warns before it refuses one
+
+### 👥 Profiles & Downloads
+- Multiple profiles with their own favourites, history and resume points, PIN locks and a Kids mode; lock single categories behind a PIN, and optionally Settings too
+- Per-profile startup: Home, last channel, the last channel in the TV Guide or Live TV, Favorites, or one
+  chosen channel
+- Offline movies and episodes with pause, resume, retry and a storage bar
+
+### 🎨 Look & robustness
+- Your own accent colour and focus highlight, frosted **Glass** with adjustable opacity, and a Stage,
+  Picture or Plain background
+- **Dark and Light themes** (or follow the TV) across the whole app, the player included
+- Font sizing for the interface and for popups, independently
+- **Remote Shortcuts** — map spare colour, number, channel and media keys to 26 actions; **Player buttons**
+  choose what OK and a held OK do in the player, swap channel up/down, and turn number keys off
+- **Menu labels** — the section names beside the menu icons: off, when focused, or always
+- **26 interface languages**, RTL-aware, chosen before anything else on a fresh install
+- **Backup & Restore** to a single `.own` file, optionally encrypted, locally or over Wi-Fi
+- **Set up from another device** — a new box copies everything from the OwnTV device you already
+  have over your own Wi-Fi, offered on the first setup screen rather than buried in the menus
+- In-app updates; memory-safe lists, auto-reconnect and offline detection throughout
+
+---
+
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="extras/screenshots/Home.png" alt="Home screen"><br><sub>Home — Continue Watching</sub></td>
+    <td align="center"><img src="extras/screenshots/LiveTV_with_PreviewON.png" alt="Live TV with preview"><br><sub>Live TV — preview playing</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="extras/screenshots/EPG_loaded.png" alt="TV Guide"><br><sub>TV Guide (EPG)</sub></td>
+    <td align="center"><img src="extras/screenshots/Settings_Main.png" alt="Settings"><br><sub>Settings</sub></td>
+  </tr>
+</table>
+
+More in **[extras/screenshots/](extras/screenshots/)**.
+
+---
+
+## 🧱 Tech stack
+
+| Area | Choice |
+|------|--------|
+| Language | Kotlin 2.4.20 (no `kotlin-android` plugin) |
+| Build | AGP 9.4.0 / Gradle 9.8.2, KSP2 2.3.11, JDK 25 |
+| UI | Jetpack Compose for TV (`androidx.tv:tv-material` 1.1.0), Compose BOM 2026.08.00 |
+| Media | **libmpv** (FFmpeg) · **ExoPlayer/Media3** 1.11.1 |
+| Database | Room 2.8.5 + Paging 3.5.1 + FTS4 |
+| DI · Network · Images | Koin 4.2.2 · OkHttp 5 · Coil 3.6.0 |
+
+`minSdk 26`, `targetSdk 36`, `compileSdk 37`, `applicationId tv.own.owntv`.
+
+> **Build note:** there is no `kotlin-android` plugin. AGP 9 ships its own Kotlin, but the Compose
+> compiler plugin pulls the Kotlin Gradle plugin up to the `kotlin` version in
+> `gradle/libs.versions.toml` — that is what compiles the app, so keep the Compose compiler plugin on
+> exactly that version. KSP versions independently and does not have to match it.
+
+## ⚙️ How it works
+
+- **Parsing & sync** — M3U is line-streamed and Xtream JSON is read with `JsonReader`, so a huge
+  provider payload is never fully buffered. Refresh is chunked, cancellable and reports progress.
+- **Storage** — a 27-entity Room schema with FTS4 search; Paging 3 with a bounded size keeps memory
+  flat across 50k-item lists.
+- **EPG** — XMLTV is stream-parsed (gzip-aware) into a rolling window and pruned.
+- **Player** — two engines behind one `PlaybackEngine` interface, with a four-rung fallback ladder.
+  Live promotes the running preview straight to full screen with no reload.
+- **DI** — Koin modules.
+
+### Project layout
+
+This repository is the **Android TV app**. Everything underneath it — database, sync, parsers, EPG,
+backup, settings storage, the playback engines and every translated string — is a separate core
+library, shared with the [**OwnTV Mobile**](https://github.com/ahXN00/OwnTV_Mobile) app for phones
+and tablets.
+
+```
+OwnTV/  (this repo)
+tv.own.owntv/
+├── player/      the TV player HUD, surfaces and mini-player
+├── ui/          theme + reusable components
+├── features/    setup, shell, live, movies, series, search, downloads, epg, profiles, settings
+└── di/          Koin modules
+
+OwnTV_Core/  (separate repo, published as tv.own.owntv:core / :player-core)
+├── core/        database, network, parsers, Stalker, repository, sync, strings
+└── player-core/ libmpv + ExoPlayer engines, fallback ladder, watchdogs, diagnostics
+
+OwnTV_Mobile/  (separate repo, the phone and tablet app on the same core)
 ```
 
-Run the unit tests:
+**Related repositories**
 
-```sh
-./gradlew test
-```
+- 📱 **[OwnTV Mobile](https://github.com/ahXN00/OwnTV_Mobile)** — the phone and tablet app, built on
+  the same core.
+- 🧩 **[OwnTV Core](https://github.com/ahXN00/OwnTV_Core)** — the shared engine both apps run on.
 
-### TMDB token (optional)
+## 📚 Docs (`extras/`)
 
-To enable poster and metadata enrichment, get a TMDB **v4 API Read Access
-Token** from <https://www.themoviedb.org/settings/api> and add it to
-`local.properties` (git-ignored):
+- 📖 **[User Guide](extras/USER_GUIDE.md)** — every feature and where to find it.
+- 📄 **[Master Product Brief](extras/OwnTV_Master_Product_Brief.md)** — the full as-built feature and
+  architecture reference.
 
-```
-TMDB_BEARER_TOKEN=eyJhbGciOi...
-```
+## 📥 Installing (Fire TV / Android TV)
 
-Without a token the app behaves identically except TMDB-powered rails and
-artwork are hidden.
-
-## Installing on an Android TV device
-
-1. Enable **Developer options** on the TV (Settings → Device Preferences →
-   About → tap Build seven times) and turn on **ADB debugging** under
-   Developer options.
-2. Note the device IP (Settings → Network).
-3. From your dev machine:
-
-   ```sh
-   adb connect <tv-ip>:5555
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
-   adb shell am start -n nl.vanvrouwerff.iptv/.MainActivity
-   ```
-
-## First run
-
-On first launch a welcome wizard asks you to pick M3U or Xtream and enter
-your source details. The channel list is fetched, cached locally, and from
-then on the app opens directly to the home screen.
-
-Useful tips:
-
-- A USB keyboard paired to the TV saves a lot of D-pad typing when entering
-  URLs or credentials.
-- On-screen text fields also accept `adb shell input text "..."` from a
-  connected dev machine.
-- Additional profiles can be created under Settings → Profiles.
-
-## Tech stack
-
-- **Kotlin** + **Coroutines** / **Flow**
-- **Jetpack Compose** + **Compose for TV** (`androidx.tv.foundation`,
-  `androidx.tv.material`)
-- **Media3 / ExoPlayer** (HLS, DASH, TS)
-- **Room** for the catalogue and watch-progress cache
-- **Retrofit** + **kotlinx.serialization** for Xtream and TMDB APIs
-- **OkHttp** (shared across Retrofit and Coil)
-- **WorkManager** for the scheduled refresh
-- **DataStore (Preferences)** for settings
-- **Coil** for image loading
-
-The app intentionally avoids dependency-injection frameworks — `IptvApp`
-doubles as a small service locator.
-
-## Project structure
+Grab the signed APK from the [**latest release**](https://github.com/ahXN00/OwnTV/releases/latest).
+This link always points at the newest build:
 
 ```
-app/src/main/java/nl/vanvrouwerff/iptv/
-  IptvApp.kt                    Application class: service locator, Coil
-                                config, refresh scheduler wiring
-  MainActivity.kt               Compose root + route host (Splash / Welcome /
-                                Channels / Settings / Profiles /
-                                MovieDetail / SeriesDetail)
-  player/
-    PlayerActivity.kt           ExoPlayer + PlayerView, D-pad key handling,
-                                resume persistence
-    PlayerScreen.kt             Compose layer around PlayerView
-  data/
-    Channel.kt                  Unified domain model (TV / MOVIE / SERIES)
-    m3u/M3uParser.kt            Extended M3U / M3U8 parser (unit-tested)
-    xtream/                     Retrofit API + DTOs (live, VOD, series)
-    epg/XmltvParser.kt          XMLTV parser for now/next
-    tmdb/                       TMDB API client, matchers, popular repo
-    remote/HttpClient.kt        Shared OkHttp + Retrofit setup
-    db/                         Room entities, DAOs, mappers
-    settings/                   DataStore-backed settings + SourceConfig
-    repo/                       PlaylistRepository abstraction,
-                                refresh use case, scheduler and WorkManager
-                                worker
-  ui/
-    theme/                      Compose theme
-    splash/                     Splash screen
-    wizard/                     First-run welcome flow
-    settings/                   Settings screen + VM
-    profiles/                   Profiles screen + VM
-    channels/                   Home screen: rails, search, favourites
-    detail/                     Movie detail screen + VM
-    seriesdetail/               Series detail screen + VM
+https://github.com/ahXN00/OwnTV/releases/latest/download/OwnTV.apk
 ```
 
-Unit tests live under `app/src/test/`. The M3U parser has the most coverage;
-the rest of the codebase leans on manual exploratory testing on the device.
+- **Fire TV** — install **Downloader** (by AFTVnews), then enter code **`4308278`**. Enable *Apps from
+  Unknown Sources* if prompted.
+- **Android TV / Google TV** — Downloader is on Google Play too, so the same code works. Or sideload
+  with *Send files to TV*, a USB drive, or `adb install OwnTV.apk`.
 
-## Known limitations
+> Install only from this repository's Releases. Each release ships **two APKs**:
+> `OwnTV.apk` (arm — every real TV box, and what the Downloader code fetches) and
+> `OwnTV-x86_64-vX.X.X.apk` (emulators and rare Intel boxes).
 
-- **Text entry on a remote is painful.** Use a USB keyboard or
-  `adb shell input text`. A leanback-friendly input dialog is not yet
-  implemented.
-- **Cleartext HTTP is enabled app-wide** because many IPTV providers still
-  serve plain HTTP. See
-  [`network_security_config.xml`](app/src/main/res/xml/network_security_config.xml).
-- **Compose for TV is on `1.0.0-alpha10`.** A known focus-search crash inside
-  the episode list is swallowed in `MainActivity.dispatchKeyEvent`; it goes
-  away when the Compose BOM can be bumped.
-- **TMDB matching is best-effort** based on title and year; uncommon
-  releases may stay without artwork.
-- **No DRM, no catch-up, no PVR, no Chromecast.** These are deliberately out
-  of scope.
+## 🛠️ Building & running
 
-## Contributing
+> Only if you want to build from source — otherwise just
+> **[install the APK](#-installing-fire-tv--android-tv)**.
 
-Issues and pull requests are welcome. Because this started as a personal
-project:
+Half the app lives in the separate [OwnTV_Core](https://github.com/ahXN00/OwnTV_Core) repository;
+Gradle downloads it from OwnTV's public Maven repository by itself — **no account or token needed**.
 
-- Keep dependencies light — the service-locator approach is intentional.
-- Prefer small, focused PRs with a short description of the user-visible
-  behaviour.
-- Changes that touch the player or the catalogue refresh logic should be
-  tested on real hardware; the emulator does not faithfully reproduce
-  Android TV's D-pad focus or HDMI audio behaviour.
-- New parser logic should ship with unit tests; see
-  `app/src/test/.../M3uParserTest.kt` for the style.
+1. **Get the code** — `git clone https://github.com/ahXN00/OwnTV.git` (or download the ZIP).
+2. **Open it** in [Android Studio](https://developer.android.com/studio) and let Gradle sync.
+3. **Pick the build variant** — `standard` for real devices and arm emulators, `x86_64` for x86_64
+   emulators. This matters: the native player only loads on a matching ABI.
+4. **Run** ▶. Minimum **Android 8.0 / API 26**.
 
-## Acknowledgements
+Command line: `./gradlew assembleDebug` (`gradlew.bat` on Windows). The APK lands in
+`app/build/outputs/apk/`.
 
-- [Media3 / ExoPlayer](https://developer.android.com/media/media3) for the
-  playback stack.
-- [The Movie Database (TMDB)](https://www.themoviedb.org/) for metadata and
-  artwork — used under their API terms of use. This product uses the TMDB
-  API but is not endorsed or certified by TMDB.
-- The Android TV and Compose for TV teams for the underlying UI primitives.
+**Tested on** a real TCL Google TV and the Android Studio emulator (Android TV and Google TV images).
 
-## License
+## 🤝 Contributing
 
-Licensed under the [Apache License 2.0](LICENSE). You may use, modify and
-distribute this code within the terms of that license.
+Contributions, bug reports and ideas are welcome — open an issue or a pull request. Please keep the
+project's player-only, bring-your-own-source positioning and match the existing code style.
 
-<!-- v2.0.1 Arabic rebuild -->
+<!-- i18n-contribution:start -->
+## Help translate OwnTV
+
+If your language is already available, contribute interface translations across OwnTV's six Android resource components on [Hosted Weblate](https://hosted.weblate.org/projects/owntv/). If it is not listed, [open a language request ticket](https://github.com/ahXN00/OwnTV/issues/new?template=feature_request.yml&title=%5BLanguage%5D%20Add%20) first. A maintainer will review the request, register the locale, and prepare its base translation files on Hosted Weblate. Once the language appears on Hosted Weblate, you can start translating it there. The strings themselves live in [OwnTV's core library repository](https://github.com/ahXN00/OwnTV_Core), together with the language contributor guide covering identifiers, validation, and promotion policy.
+<!-- i18n-contribution:end -->
+
+## 🙏 Credits
+
+<img src="extras/partner-logos/Weblate_logo.svg" alt="Weblate" width="200">
+
+OwnTV speaks 26 languages because people translate it on
+[**Weblate**](https://weblate.org/), which hosts the project free of charge for libre software.
+Thank you to Weblate and to every translator who has given the app their language.
+
+<img src="extras/partner-logos/tmdb_logo.svg" alt="TMDB" width="200">
+
+Movie & series metadata and trailers are provided by [TMDB](https://www.themoviedb.org/).
+**This product uses the TMDB API but is not endorsed or certified by TMDB.**
+
+<img src="extras/partner-logos/opensubtitles_logo.svg" alt="OpenSubtitles" width="200">
+
+Subtitle search & download is powered by [OpenSubtitles.com](https://www.opensubtitles.com/).
+**This product uses the OpenSubtitles API but is not endorsed or certified by OpenSubtitles.** You sign
+in with your own OpenSubtitles account and are subject to their terms and download quotas.
+
+<img src="extras/partner-logos/theintrodb_logo.svg" alt="TheIntroDB" height="120">
+
+**Lyrics and album art** are provided by [LRCLIB](https://lrclib.net/), [MusicBrainz](https://musicbrainz.org/) and the [Cover Art Archive](https://coverartarchive.org/).
+
+Skip times for intros, recaps, end credits and previews come from [TheIntroDB](https://theintrodb.org/),
+a free database built by its community — anyone can add the times a title is still missing there. The
+TheIntroDB logo is the project's own artwork, used unchanged under CC BY-SA 4.0.
+
+### 🎨 Brand
+
+The lowercase **owntv** wordmark was designed for OwnTV by [@m3th0d93](https://github.com/m3th0d93)
+in [issue #227](https://github.com/ahXN00/OwnTV/issues/227).
+
+### ▶️ Playback engines
+
+- **[mpv](https://mpv.io/)** (via [libmpv](https://github.com/mpv-android/mpv-android), built on
+  [FFmpeg](https://ffmpeg.org/)) — the default engine, for the widest IPTV/codec, audio and HDR support.
+- **[Media3 / ExoPlayer](https://github.com/androidx/media)** — the fast-start engine for Live TV
+  preview and HLS.
+
+Which of the two starts a stream is yours to set, separately for Live TV and for Movies & Series
+(Settings → Player): either order, or one engine only with the automatic handover turned off.
+
+### 🧩 Built with
+
+[Jetpack Compose for TV](https://developer.android.com/jetpack/compose) ·
+[Room](https://developer.android.com/jetpack/androidx/releases/room) ·
+[Koin](https://insert-koin.io/) ·
+[OkHttp](https://square.github.io/okhttp/) ·
+[Coil](https://coil-kt.github.io/coil/) ·
+[ZXing](https://github.com/zxing/zxing) — and the wider Kotlin / AndroidX open-source ecosystem.
+Thank you to all their maintainers. See each project for its own license.
+
+## ⚖️ Legal
+
+OwnTV is a media **player** only. It ships with no channels, playlists, subscriptions, or content, and
+does not endorse or facilitate access to unauthorized streams. Users are solely responsible for the
+sources they add and for complying with the laws and rights that apply to them.
+
+## 📄 License
+
+Released under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE).
+
+In short: you're free to use, study, modify, and redistribute OwnTV, including commercially — but any
+redistributed version (including forks and commercial products built on it) must also be licensed under
+GPLv3 and its source made available.
+
+---
+
+<sub>OwnTV is an open-source, player-only project, built with the help of AI.</sub>
+
+---
+
+## Libanon 4K IPTV customization
+
+This fork is customized as **Libanon 4K IPTV** (applicationId
+`com.libanon4k.owntv`): a Libanon home screen (flag background, logo, clock,
+ADD PLAYLIST / CHANGE SERVER / SETTINGS pills, LIVE TV / MOVIES / TV SERIES /
+CATCH UP cards, Connected/Expire status bar) driving OwnTV's own sections.
+OwnTV remains GPLv3; see LICENSE. Player only — bring your own playlist.

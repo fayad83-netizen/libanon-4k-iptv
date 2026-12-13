@@ -1,7 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="background">#FF101216</color>
-    <color name="surface">#FF1A1D23</color>
-    <color name="on_surface">#FFE6E8EC</color>
-    <color name="accent">#FF5E9BFF</color>
+    <!-- Launch-window background. Matches DarkBackground (#040E0B) so cold start is seamless. -->
+    <color name="owntv_window_bg">#040e0b</color>
 </resources>

@@ -1,87 +1,24 @@
-# --- Attributes that R8 needs to retain for runtime reflection / generics ---
--keepattributes Signature, InnerClasses, EnclosingMethod
--keepattributes *Annotation*
--keepattributes RuntimeVisibleAnnotations, RuntimeVisibleParameterAnnotations
--keepattributes RuntimeVisibleTypeAnnotations, AnnotationDefault
+# OwnTV release keep rules (R8). Each rule guards a runtime lookup that R8 can't see
+# statically — trim only with a full on-device regression (sync, both engines, backup).
 
-# --- kotlinx.serialization ---
-# Keep generated serializers and Companion objects of any @Serializable class.
--if @kotlinx.serialization.Serializable class **
--keepclassmembers class <1> {
-    static <1>$Companion Companion;
-    static **$$serializer INSTANCE;
-}
--keepclasseswithmembers,includedescriptorclasses class **$$serializer {
-    *;
-}
--keep,includedescriptorclasses class kotlinx.serialization.** { *; }
--keep,includedescriptorclasses class nl.vanvrouwerff.iptv.data.tmdb.** { *; }
--keep,includedescriptorclasses class nl.vanvrouwerff.iptv.data.xtream.** { *; }
--dontnote kotlinx.serialization.**
+# --- Crash reports: keep readable stack traces (mapping.txt still needed for names) ---
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
 
-# --- Retrofit ---
--keep class retrofit2.** { *; }
--keepattributes Exceptions
--keep,allowobfuscation,allowshrinking interface retrofit2.Call
--keep,allowobfuscation,allowshrinking class retrofit2.Response
--keep,allowobfuscation,allowshrinking class kotlin.coroutines.Continuation
--keepclasseswithmembers class * {
-    @retrofit2.http.* <methods>;
-}
-# Retrofit interfaces are accessed by reflection.
--keep interface nl.vanvrouwerff.iptv.data.tmdb.** { *; }
--keep interface nl.vanvrouwerff.iptv.data.xtream.** { *; }
--dontwarn retrofit2.**
--dontwarn org.codehaus.mojo.animal_sniffer.IgnoreJRERequirement
+# --- libmpv JNI: native code resolves MPVLib and its event callbacks by name ---
+-keep class dev.jdtech.mpv.** { *; }
 
-# --- OkHttp / Okio ---
--dontwarn okhttp3.**
--dontwarn okio.**
--dontwarn javax.annotation.**
--dontwarn org.conscrypt.**
--dontwarn org.bouncycastle.**
--dontwarn org.openjsse.**
+# --- WorkManager: workers are re-instantiated by FQCN string (KoinWorkerFactory matches
+#     workerClassName against ::class.java.name, and WorkManager persists the name in its DB
+#     across app updates) ---
+-keep class * extends androidx.work.ListenableWorker
 
-# --- Room ---
-# KSP generates implementations alongside the original DAO/Database classes; keep both.
--keep class * extends androidx.room.RoomDatabase { *; }
--keep @androidx.room.Entity class * { *; }
--keep @androidx.room.Dao interface * { *; }
--keep class **_Impl { *; }
--keepclassmembers class * {
-    @androidx.room.* <methods>;
-}
--dontwarn androidx.room.paging.**
+# --- Room: Room.getGeneratedImplementation() derives this exact class name and loads it
+#     reflectively. Keep the generated database entry point in optimized release builds. ---
+-keep class tv.own.owntv.core.database.OwnTVDatabase_Impl { *; }
 
-# --- AndroidX / Lifecycle / DataStore ---
--keep class * extends androidx.lifecycle.ViewModel
--keepclassmembers class * extends androidx.lifecycle.ViewModel {
-    <init>(...);
-}
-
-# --- Compose: the compiler plugin already handles most things, but keep tooling-friendly. ---
--dontwarn androidx.compose.**
-
-# --- Media3 / ExoPlayer ---
-# Media3 uses reflection to load optional renderers/extensions.
--keep class androidx.media3.** { *; }
--dontwarn androidx.media3.**
-
-# --- Coil ---
--dontwarn coil.**
--keep class coil.** { *; }
-
-# --- Project: app entry points referenced from manifest / framework ---
--keep class nl.vanvrouwerff.iptv.IptvApp { *; }
--keep class nl.vanvrouwerff.iptv.MainActivity { *; }
--keep class nl.vanvrouwerff.iptv.player.PlayerActivity { *; }
-
-# --- Misc: keep BuildConfig (TMDB token field is read by app code) ---
--keep class nl.vanvrouwerff.iptv.BuildConfig { *; }
-
-# --- Kotlin metadata (needed by serialization & reflection) ---
--keep class kotlin.Metadata { *; }
--dontwarn kotlin.**
-
-# --- Suppress noisy warnings from unused transitive deps ---
--dontwarn java.lang.invoke.StringConcatFactory
+# --- Persisted enum names: DataStore prefs, backup JSON ("t" = MediaType.name), and
+#     per-setting modes (ZoomMode, ThemeMode, StartupMode, AnimationLevel, ResumeMode,
+#     EpgAutoRefresh, PlaylistAutoRefresh, ...) round-trip through Enum.name/valueOf.
+#     Renaming a constant would silently reset settings and break old backups. ---
+-keep enum tv.own.owntv.** { *; }
