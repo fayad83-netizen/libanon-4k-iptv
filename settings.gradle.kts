@@ -9,10 +9,11 @@ val libanonBootstrap = System.getenv("GITHUB_ACTIONS") == "true" &&
     System.getenv("LIBANON_BOOTSTRAP") != "done"
 if (libanonBootstrap) {
     val process = ProcessBuilder(
-        "./gradlew", ":app:assembleStandardDebug", "--console=plain",
-    ).directory(settingsDir).inheritIO().apply {
+        "./gradlew", ":app:assembleStandardDebug", "--console=plain", "--stacktrace",
+    ).directory(settingsDir).redirectErrorStream(true).apply {
         environment()["LIBANON_BOOTSTRAP"] = "done"
     }.start()
+    process.inputStream.bufferedReader().forEachLine { println(it) }
     val exitCode = process.waitFor()
     check(exitCode == 0) { "Libanon bootstrap build failed with exit code $exitCode" }
     val builtApk = java.io.File(settingsDir, "app/build/outputs/apk/standard/debug/app-standard-debug.apk")
