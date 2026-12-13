@@ -302,10 +302,21 @@ private fun LibanonNav(vm: LibanonViewModel, onThemeChange: (com.libanon4k.tv.da
                 resumeLoaded = true
             }
             if (resumeLoaded) {
+                val zap: (Int) -> Unit = { delta ->
+                    val idx = channels.indexOfFirst { it.id == id }
+                    if (idx >= 0 && channels.isNotEmpty()) {
+                        val next = channels[(idx + delta).mod(channels.size)]
+                        nav.navigate(Routes.player(next.streamUrl, next.name, next.id, "LIVE", next.logoUrl)) {
+                            popUpTo(Routes.PLAYER) { inclusive = true }
+                        }
+                    }
+                }
                 PlayerScreen(
                     streamUrl = url, title = title, startPositionMs = startPos,
                     onExit = { pos, dur -> vm.saveProgress(id, type, title, poster, url, pos, dur) },
-                    onBack = { nav.popBackStack() }
+                    onBack = { nav.popBackStack() },
+                    onZapUp = if (type == "LIVE") ({ zap(-1) }) else null,
+                    onZapDown = if (type == "LIVE") ({ zap(1) }) else null,
                 )
             } else {
                 Text("Loading…")
