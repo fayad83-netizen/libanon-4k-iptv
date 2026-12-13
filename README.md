@@ -309,3 +309,4 @@ Based on OwnTV v5.2.2, customized as **Libanon 4K IPTV** (applicationId
 ADD PLAYLIST / CHANGE SERVER / SETTINGS pills, LIVE TV / MOVIES / TV SERIES /
 CATCH UP cards, Connected/Expire status bar) driving OwnTV's own sections.
 OwnTV remains GPLv3; see LICENSE. Player only — bring your own playlist.
+
