@@ -1,5 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Libanon 4K IPTV branding: overrides the core library's app_name. -->
+    <!-- Libanon 4K IPTV branding: app_name overrides the core library's. -->
     <string name="app_name">Libanon 4K IPTV</string>
+    <string name="libanon_logo">LIBANON </string>
+    <string name="libanon_4k">4K</string>
+    <string name="libanon_iptv">IPTV</string>
+    <string name="libanon_star_left">"  ★ "</string>
+    <string name="libanon_star_right">" ★  "</string>
+    <string name="libanon_add_playlist">ADD PLAYLIST</string>
+    <string name="libanon_change_server">CHANGE SERVER</string>
+    <string name="libanon_settings">SETTINGS</string>
+    <string name="libanon_live_tv">LIVE TV</string>
+    <string name="libanon_movies">MOVIES</string>
+    <string name="libanon_tv_series">TV SERIES</string>
+    <string name="libanon_catch_up">CATCH UP</string>
+    <string name="libanon_welcome">Welcome to Libanon4K IPTV</string>
+    <string name="libanon_connected">Connected</string>
+    <string name="libanon_disconnected">Disconnected</string>
+    <string name="libanon_expire">Expire: %1$s</string>
+    <string name="libanon_no_expiry">—</string>
+    <string name="libanon_time_pattern">HH:mm</string>
+    <string name="libanon_date_pattern">EEEE, dd MMMM yyyy</string>
 </resources>
