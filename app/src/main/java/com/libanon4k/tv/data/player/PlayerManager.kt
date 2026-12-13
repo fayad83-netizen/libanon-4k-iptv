@@ -3,7 +3,9 @@ package com.libanon4k.tv.data.player
 import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,16 +57,34 @@ class PlayerManager(
     private val _positionMs = MutableStateFlow(0L)
     val positionMs: StateFlow<Long> = _positionMs
 
+    /**
+     * آخر خطأ تشغيل بصيغة آمنة للعرض: رمز الخطأ ورمز HTTP فقط.
+     * لا نضمّن رابط البث أبداً لأنه يحتوي بيانات الدخول.
+     */
+    private val _playbackError = MutableStateFlow<String?>(null)
+    val playbackError: StateFlow<String?> = _playbackError
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) { _isPlaying.value = isPlaying }
         override fun onPlaybackStateChanged(state: Int) {
             if (state == Player.STATE_ENDED) _isPlaying.value = false
+        }
+        override fun onPlayerError(error: PlaybackException) {
+            _isPlaying.value = false
+            val httpCode = generateSequence<Throwable>(error) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                .firstOrNull()?.responseCode
+            _playbackError.value = buildString {
+                append(error.errorCodeName)
+                if (httpCode != null) append(" (HTTP ").append(httpCode).append(')')
+            }
         }
     }
 
     init { player.addListener(listener) }
 
     fun play(url: String, startPositionMs: Long = 0L, title: String = "") {
+        _playbackError.value = null
         val item = MediaItem.Builder()
             .setUri(url)
             .setMediaMetadata(
@@ -77,7 +97,15 @@ class PlayerManager(
         player.play()
     }
 
+    /** إيقاف البث وتحرير اتصال السيرفر فوراً (مهم قبل فتح ملء الشاشة: اشتراكات كثيرة تسمح باتصال واحد) */
+    fun stop() {
+        player.stop()
+        player.clearMediaItems()
+        _isPlaying.value = false
+    }
+
     fun pause() = player.pause()
+    fun stop() { player.stop(); player.clearMediaItems() }
     fun resume() = player.play()
     fun seekTo(ms: Long) = player.seekTo(ms)
     fun seekForward(ms: Long = 10_000) = player.seekTo((player.currentPosition + ms).coerceAtMost(player.duration.coerceAtLeast(0)))
