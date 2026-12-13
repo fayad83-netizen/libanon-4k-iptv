@@ -46,12 +46,14 @@ fun VodGridScreen(
     var selectedCategory by remember { mutableStateOf<String?>(null) }
     var focusedItem by remember { mutableStateOf<VodItem?>(null) }
     val categories = remember(items) { items.map { it.categoryName }.filter { it.isNotBlank() }.distinct() }
-    val filtered = remember(items, query, selectedCategory, favoriteIds) {
-        items.filter { item ->
-            (selectedCategory == null || item.categoryName == selectedCategory ||
-                (selectedCategory == "★ Favourite" && item.id in favoriteIds)) &&
-                (query.isBlank() || item.title.contains(query, ignoreCase = true))
+    val byCategory = remember(items) { items.groupBy { it.categoryName } }
+    val filtered = remember(items, byCategory, query, selectedCategory, favoriteIds) {
+        val base = when (selectedCategory) {
+            null -> items
+            "★ Favourite" -> items.filter { it.id in favoriteIds }
+            else -> byCategory[selectedCategory].orEmpty()
         }
+        if (query.isBlank()) base else base.filter { it.title.contains(query, ignoreCase = true) }
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         val backdrop = focusedItem?.backdropUrl?.ifBlank { focusedItem?.posterUrl } ?: ""
@@ -135,7 +137,7 @@ private fun VodCategoryRow(name: String, selected: Boolean, onSelect: () -> Unit
         maxLines = 1, overflow = TextOverflow.Ellipsis,
         modifier = Modifier.fillMaxWidth()
             .background(if (focused) Color.White else Color.Transparent, RoundedCornerShape(8.dp))
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onSelect() }
+            .onFocusChanged { focused = it.isFocused }
             .clickable { onSelect() }
             .padding(horizontal = 12.dp, vertical = 10.dp)
     )
