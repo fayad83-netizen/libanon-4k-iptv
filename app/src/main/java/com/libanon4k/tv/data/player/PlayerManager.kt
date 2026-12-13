@@ -105,7 +105,6 @@ class PlayerManager(
     }
 
     fun pause() = player.pause()
-    fun stop() { player.stop(); player.clearMediaItems() }
     fun resume() = player.play()
     fun seekTo(ms: Long) = player.seekTo(ms)
     fun seekForward(ms: Long = 10_000) = player.seekTo((player.currentPosition + ms).coerceAtMost(player.duration.coerceAtLeast(0)))
