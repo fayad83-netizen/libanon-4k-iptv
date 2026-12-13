@@ -27,7 +27,8 @@ import java.util.concurrent.TimeUnit
  * المستودع المركزي: يجمع M3U + Xtream + EPG + Room في واجهة واحدة للشاشات.
  * لا يحتوي على أي قناة أو قائمة مدمجة — كل المحتوى يأتي من قائمة المستخدم.
  */
-class PlaylistRepository(context: Context) {
+class PlaylistRepository(private val appContext: Context) {
+    private val context: Context get() = appContext
 
     private val db = AppDatabase.get(context)
     // بعض سيرفرات IPTV ترفض طلبات OkHttp الافتراضية (مثل HTTP 884)،
@@ -98,6 +99,66 @@ class PlaylistRepository(context: Context) {
         val series: List<VodItem>,
         val epg: List<EpgProgramme>,
     )
+
+
+    // ---- ذاكرة محلية: فتح فوري من آخر تحميل ثم تحديث من السيرفر ----
+    private val cacheFile get() = java.io.File(appContext.filesDir, "content-cache.json")
+
+    suspend fun saveCache(content: LoadedContent) = withContext(Dispatchers.IO) {
+        runCatching {
+            val root = org.json.JSONObject()
+            root.put("liveCats", org.json.JSONArray().apply {
+                content.liveCategories.forEach { put(org.json.JSONObject().put("id", it.id).put("name", it.name)) }
+            })
+            root.put("channels", org.json.JSONArray().apply {
+                content.channels.forEach { put(org.json.JSONObject()
+                    .put("id", it.id).put("name", it.name).put("group", it.group)
+                    .put("logo", it.logoUrl).put("url", it.streamUrl).put("epg", it.epgChannelId)) }
+            })
+            fun vodArray(items: List<VodItem>) = org.json.JSONArray().apply {
+                items.forEach { put(org.json.JSONObject()
+                    .put("id", it.id).put("title", it.title).put("type", it.type.name)
+                    .put("poster", it.posterUrl).put("backdrop", it.backdropUrl).put("plot", it.plot)
+                    .put("year", it.year).put("rating", it.rating).put("genre", it.genre)
+                    .put("duration", it.duration).put("url", it.streamUrl)
+                    .put("catId", it.categoryId).put("catName", it.categoryName)) }
+            }
+            root.put("movies", vodArray(content.movies))
+            root.put("series", vodArray(content.series))
+            cacheFile.writeText(root.toString())
+        }
+        Unit
+    }
+
+    suspend fun loadCache(): LoadedContent? = withContext(Dispatchers.IO) {
+        runCatching {
+            if (!cacheFile.exists()) return@withContext null
+            val root = org.json.JSONObject(cacheFile.readText())
+            fun vodList(key: String): List<VodItem> {
+                val arr = root.optJSONArray(key) ?: return emptyList()
+                return (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    VodItem(o.optString("id"), o.optString("title"),
+                        runCatching { CategoryType.valueOf(o.optString("type")) }.getOrDefault(CategoryType.MOVIE),
+                        o.optString("poster"), o.optString("backdrop"), o.optString("plot"),
+                        o.optString("year"), o.optString("rating"), o.optString("genre"),
+                        o.optString("duration"), o.optString("url"), o.optString("catId"), o.optString("catName"))
+                }
+            }
+            val catsArr = root.optJSONArray("liveCats")
+            val cats = if (catsArr == null) emptyList() else (0 until catsArr.length()).mapNotNull { i ->
+                val o = catsArr.optJSONObject(i) ?: return@mapNotNull null
+                Category(o.optString("id"), o.optString("name"), CategoryType.LIVE)
+            }
+            val chArr = root.optJSONArray("channels")
+            val channels = if (chArr == null) emptyList() else (0 until chArr.length()).mapNotNull { i ->
+                val o = chArr.optJSONObject(i) ?: return@mapNotNull null
+                Channel(o.optString("id"), o.optString("name"), o.optString("group"),
+                    o.optString("logo"), o.optString("url"), o.optString("epg"))
+            }
+            LoadedContent(cats, channels, vodList("movies"), vodList("series"), emptyList())
+        }.getOrNull()
+    }
 
     /** تحميل قائمة واحدة كاملة (M3U أو Xtream) */
     suspend fun loadPlaylist(entity: PlaylistEntity): LoadedContent = withContext(Dispatchers.IO) {
