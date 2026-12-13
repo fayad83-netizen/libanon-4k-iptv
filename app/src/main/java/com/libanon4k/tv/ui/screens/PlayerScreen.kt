@@ -13,6 +13,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,6 +33,7 @@ import androidx.media3.ui.PlayerView
 import com.libanon4k.tv.data.player.PlayerManager
 import com.libanon4k.tv.data.prefs.SettingsStore
 import com.libanon4k.tv.ui.components.initialTvFocus
+import kotlinx.coroutines.delay
 
 /**
  * شاشة التشغيل — ExoPlayer (Media3):
@@ -43,6 +48,8 @@ fun PlayerScreen(
     startPositionMs: Long,
     onExit: (positionMs: Long, durationMs: Long) -> Unit,
     onBack: () -> Unit,
+    onZapUp: (() -> Unit)? = null,
+    onZapDown: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val manager = remember {
@@ -51,8 +58,24 @@ fun PlayerScreen(
     }
     var aspect by remember { mutableStateOf(PlayerManager.AspectRatio.FIT) }
     var showControls by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(controlsVisible) {
+        if (controlsVisible) { kotlinx.coroutines.delay(4000); controlsVisible = false }
+    }
     var audioLangs by remember { mutableStateOf<List<String>>(emptyList()) }
     var subLangs by remember { mutableStateOf<List<String>>(emptyList()) }
+
+    val playbackError by manager.playbackError.collectAsState()
+    var autoRetried by remember(streamUrl) { mutableStateOf(false) }
+
+    // إعادة محاولة تلقائية واحدة بعد ثوانٍ: غالباً يكون اتصال المعاينة لم يُحرَّر بعد عند السيرفر
+    LaunchedEffect(playbackError) {
+        if (playbackError != null && !autoRetried) {
+            autoRetried = true
+            delay(3_000)
+            manager.play(streamUrl, startPositionMs, title)
+        }
+    }
 
     DisposableEffect(streamUrl) {
         manager.play(streamUrl, startPositionMs, title)
@@ -64,7 +87,20 @@ fun PlayerScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .androidx.compose.ui.input.key.onPreviewKeyEvent { event ->
+                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    androidx.compose.ui.input.key.Key.DirectionUp -> { onZapUp?.invoke(); onZapUp != null }
+                    androidx.compose.ui.input.key.Key.DirectionDown -> { onZapDown?.invoke(); onZapDown != null }
+                    androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter -> {
+                        controlsVisible = !controlsVisible; true
+                    }
+                    else -> { controlsVisible = true; false }
+                }
+            }
+    ) {
         AndroidView(
             factory = { ctx ->
                 PlayerView(ctx).apply {
@@ -83,8 +119,28 @@ fun PlayerScreen(
             },
             modifier = Modifier.fillMaxSize()
         )
+        // بدل شاشة سوداء صامتة: سبب الفشل الحقيقي (بدون رابط البث) مع إعادة محاولة
+        if (playbackError != null) {
+            Column(
+                Modifier.align(Alignment.Center).padding(32.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text("⚠️ لم تعمل القناة", color = Color(0xFFFF8A80), fontSize = 28.sp)
+                Spacer(Modifier.padding(6.dp))
+                Text("السبب: $playbackError", color = Color.White, fontSize = 20.sp)
+                Spacer(Modifier.padding(6.dp))
+                Text(
+                    "أغلق IBO Player تماماً ثم حاول مجدداً، فبعض الاشتراكات تسمح باتصال واحد فقط.",
+                    color = Color.White.copy(alpha = 0.8f), fontSize = 17.sp
+                )
+                Spacer(Modifier.padding(10.dp))
+                Button(onClick = { manager.play(streamUrl, startPositionMs, title) }) {
+                    Text("إعادة المحاولة")
+                }
+            }
+        }
         // شريط تحكم بسيط يظهر عند الضغط على OK (يُبسَّط هنا بزر دائم في الأسفل عند التركيز)
-        Column(Modifier.align(Alignment.BottomCenter).padding(24.dp)) {
+        if (controlsVisible) Column(Modifier.align(Alignment.BottomCenter).padding(24.dp)) {
             Text(title, color = Color.White, fontSize = 22.sp)
             Row {
                 Button(onClick = { manager.seekBack() }) { Text("⏪ -10s") }
