@@ -23,7 +23,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -271,7 +270,7 @@ fun LibanonHomeScreen(
                         BasicText(stringResource(R.string.libanon_welcome), style = TextStyle(color = Color.White, fontSize = 17.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        LibanonGlyph(Icons.Default.Wifi, if (isConnected) LibanonColors.GreenBright else Color.Gray)
+                        WifiGlyph(if (isConnected) LibanonColors.GreenBright else Color.Gray)
                         Spacer(Modifier.width(8.dp))
                         BasicText(
                             stringResource(if (isConnected) R.string.libanon_connected else R.string.libanon_disconnected),
@@ -286,6 +285,23 @@ fun LibanonHomeScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WifiGlyph(tint: Color) {
+    Canvas(Modifier.size(22.dp)) {
+        val cx = size.width / 2f
+        val cy = size.height * 0.82f
+        listOf(0.30f, 0.58f, 0.86f).forEach { f ->
+            val r = size.width * f / 2f
+            drawArc(
+                tint, startAngle = -135f, sweepAngle = 90f, useCenter = false,
+                topLeft = Offset(cx - r, cy - r), size = Size(r * 2, r * 2),
+                style = Stroke(width = size.width * 0.09f),
+            )
+        }
+        drawCircle(tint, radius = size.width * 0.07f, center = Offset(cx, cy))
     }
 }
 
