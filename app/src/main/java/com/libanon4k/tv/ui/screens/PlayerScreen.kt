@@ -24,6 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -89,12 +92,12 @@ fun PlayerScreen(
 
     Box(
         Modifier.fillMaxSize().background(Color.Black)
-            .androidx.compose.ui.input.key.onPreviewKeyEvent { event ->
-                if (event.type != androidx.compose.ui.input.key.KeyEventType.KeyDown) return@onPreviewKeyEvent false
+            .onPreviewKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
-                    androidx.compose.ui.input.key.Key.DirectionUp -> { onZapUp?.invoke(); onZapUp != null }
-                    androidx.compose.ui.input.key.Key.DirectionDown -> { onZapDown?.invoke(); onZapDown != null }
-                    androidx.compose.ui.input.key.Key.DirectionCenter, androidx.compose.ui.input.key.Key.Enter -> {
+                    Key.DirectionUp -> { onZapUp?.invoke(); onZapUp != null }
+                    Key.DirectionDown -> { onZapDown?.invoke(); onZapDown != null }
+                    Key.DirectionCenter, Key.Enter -> {
                         controlsVisible = !controlsVisible; true
                     }
                     else -> { controlsVisible = true; false }
