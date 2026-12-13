@@ -22,13 +22,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
@@ -78,9 +75,7 @@ import tv.own.owntv.features.settings.data.computePanelWidths
 import tv.own.owntv.features.settings.rememberPanelShares
 import tv.own.owntv.features.shell.components.RailCategoryMenu
 import tv.own.owntv.ui.components.MoveOrderOverlay
-import tv.own.owntv.core.live.hasFixedOrder
 import tv.own.owntv.ui.components.chNavPaging
-import tv.own.owntv.ui.components.jumpLazyListTo
 import tv.own.owntv.ui.components.longPressMenuGuard
 import tv.own.owntv.ui.components.trapAllFocusExit
 import tv.own.owntv.core.model.ContentMenu
@@ -101,10 +96,10 @@ import tv.own.owntv.core.live.ProviderTags
 fun LiveScreen(
     onFullscreen: () -> Unit,
     onChildFocused: () -> Unit,
-    modifier: Modifier = Modifier,
     previewEnabled: Boolean = true,
     restoreFocus: Boolean = false,
     onRestored: () -> Unit = {},
+    modifier: Modifier = Modifier,
     /**
      * Pins the list to one folder and takes the category rail away — how More → Favourites and
      * More → History show channels without a second copy of this list existing.
@@ -172,7 +167,6 @@ fun LiveScreen(
             vm.refreshNowPlaying(channels.itemSnapshotList.items.filterNotNull())
         }
     }
-    val rowClockMs = rememberMinuteClock()
     // Preview runs only when the player isn't busy (previewEnabled) AND the user hasn't turned it off.
     val effectivePreview = previewEnabled && livePreviewSetting
 
@@ -252,7 +246,7 @@ fun LiveScreen(
     val multiviewToast = tv.own.owntv.ui.components.rememberInAppToast()
     val recordingChannelIds by vm.recordingChannelIds.collectAsStateWithLifecycle()
     // Resolved through resources rather than stringResource: the count is only known inside the click.
-    val multiviewRes = androidx.compose.ui.platform.LocalResources.current
+    val multiviewRes = androidx.compose.ui.platform.LocalContext.current.resources
     var contextCategory by remember { mutableStateOf<LiveRailItem?>(null) }
     // The rail row a category menu was opened from, kept after the menu closes so the cursor can go
     // back to that exact row. Held as a key, not an index: a Move changes the row's position.
@@ -506,8 +500,6 @@ fun LiveScreen(
         .collectAsStateWithLifecycle()
     // The channel whose Program details page is open; focus returns to its row when it closes.
     var programmeDetails by remember { mutableStateOf<ChannelEntity?>(null) }
-    // The day the page opens on: today for Program details, yesterday for the channel's archive.
-    var programmeDay by remember { mutableIntStateOf(0) }
     LaunchedEffect(categoriesOpen) {
         if (categoriesOpen) { withFrameNanos { }; runCatching { railFocus.requestFocus() } }
         // However the sheet closed (Back, a pick, ◀ to the rail), the next one starts fresh.
@@ -756,19 +748,11 @@ fun LiveScreen(
                             // ◀ Categories from the search field too, as from the rows (not while typing — a search that found nothing here may be in another category).
                             .onDpadLeft({ !searchEditing && lockedKey == null }) { openCategories() },
                     )
-                    // Favorites and History keep their own order: the sort reads "Newest first" there and
-                    // cannot be changed; the stored choice still applies to every other list.
-                    val fixedOrder = selectedKey.hasFixedOrder
                     tv.own.owntv.ui.stage.StageTool(
                         text = null,
                         icon = OwnTVIcon.SORT,
-                        value = when {
-                            fixedOrder -> stringResource(R.string.content_newest_first)
-                            sortMode == tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA -> stringResource(R.string.settings_sort_alpha)
-                            else -> stringResource(R.string.content_epg_sort_provider)
-                        },
+                        value = if (sortMode == tv.own.owntv.core.settings.SettingsRepository.SortMode.ALPHA) stringResource(R.string.settings_sort_alpha) else stringResource(R.string.content_epg_sort_provider),
                         onClick = vm::toggleSort,
-                        enabled = !fixedOrder,
                     )
                     tv.own.owntv.ui.stage.StageTool(
                         text = stringResource(R.string.content_live_guide_view),
@@ -824,7 +808,6 @@ fun LiveScreen(
                                 }
                                 val parsed = remember(channel.name) { ProviderTags.parse(channel.name) }
                                 LiveStageRow(
-                                    nowMs = rowClockMs,
                                     channel = channel,
                                     name = parsed,
                                     // The channel under the cursor answers from the preview itself, so the row
@@ -851,7 +834,7 @@ fun LiveScreen(
                                             }
                                             // ▶ or the remote's Info key: this channel's Program details page.
                                             androidx.compose.ui.input.key.Key.DirectionRight, androidx.compose.ui.input.key.Key.Info -> {
-                                                contextChannelId = channel.id; programmeDay = 0; programmeDetails = channel; true
+                                                contextChannelId = channel.id; programmeDetails = channel; true
                                             }
                                             // ▲/▼ step by row number, not by focus search: a held key outran the
                                             // lazy list at the edge or a page boundary and stopped.
@@ -913,7 +896,6 @@ fun LiveScreen(
                 previewEngine = vm.previewEngine,
                 showVideo = effectivePreview && (!previewOnOk || paneChannel != null),
                 singleSessionBlocked = previewBlockedSingleSession,
-                showNumber = showChannelNumbers,
                 modifier = Modifier
                     .padding(start = screenW - margin - stageW, top = 120.mpx)
                     .width(stageW),
@@ -949,9 +931,7 @@ fun LiveScreen(
         tv.own.owntv.features.epg.ProgrammeDayPage(
             vm = epgVm,
             channel = ch,
-            showNumber = showChannelNumbers,
             focusStartMs = null,
-            startDay = programmeDay,
             onWatch = { vm.watchFullscreen(ch, emptyList()); if (!externalPlayerOn) onFullscreen() },
             onPlayFromStart = { p -> vm.playCatchupProgramme(ch, p); if (!externalPlayerOn) onFullscreen() },
             onDismiss = { programmeDetails = null; scope.launch { restoreToContextRow() } },
@@ -1026,11 +1006,8 @@ fun LiveScreen(
 
     // Long-press a channel → quick actions.
     contextChannel?.let { ch ->
-        // Names the entry: Archive with a guide, the upstream "Catch-up" label without one.
-        val menuHasGuide by produceState(false, ch.id) { value = vm.hasGuideData(ch) }
         ChannelContextMenu(
             channel = ch,
-            showNumber = showChannelNumbers,
             title = ch.name,
             subtitle = listOfNotNull(headerLabel, vm.sourceNameOf(ch.sourceId)).joinToString(" · "),
             isFavorite = favoriteIds.contains(ch.id),
@@ -1043,16 +1020,11 @@ fun LiveScreen(
             onHide = { vm.hideChannel(ch); contextChannel = null },
             onMatchEpg = { matchingEpg = ch; contextChannel = null },
             onEpgOffset = { offsettingEpg = ch; contextChannel = null },
-            // Asked at the press, so a channel matched since the menu opened gets the Archive page.
-            onCatchup = {
-                contextChannel = null
-                scope.launch { if (vm.hasGuideData(ch)) { programmeDay = -1; programmeDetails = ch } else catchupChannel = ch }
-            },
-            hasGuide = menuHasGuide,
+            onCatchup = { catchupChannel = ch; contextChannel = null },
             isRecording = ch.id in recordingChannelIds,
             onRecord = { if (ch.id in recordingChannelIds) vm.stopRecordingOn(ch) else vm.recordNow(ch); contextChannel = null },
             onScheduleRecord = { schedulingChannel = ch; contextChannel = null },
-            onDetails = { programmeDay = 0; programmeDetails = ch; contextChannel = null },
+            onDetails = { programmeDetails = ch; contextChannel = null },
             onPlayExternal = { vm.playExternal(ch); contextChannel = null },
             // Only offered once Multiview is switched on. Adding is silent apart from the toast: the
             // grid opens when the user plays a channel, which is the gesture that says "now".
@@ -1192,7 +1164,6 @@ fun LiveScreen(
 @Composable
 private fun ChannelContextMenu(
     channel: ChannelEntity,
-    showNumber: Boolean,
     title: String,
     subtitle: String?,
     isFavorite: Boolean,
@@ -1206,8 +1177,6 @@ private fun ChannelContextMenu(
     onMatchEpg: () -> Unit,
     onEpgOffset: () -> Unit,
     onCatchup: () -> Unit,
-    // Whether the catch-up entry opens the Archive page; without a guide it opens "Go back to…".
-    hasGuide: Boolean,
     // A recording of this channel is running: Record becomes Stop recording.
     isRecording: Boolean,
     onRecord: () -> Unit,
@@ -1235,7 +1204,7 @@ private fun ChannelContextMenu(
     val watch = 0; val chan = 1; val guide = 2; val organise = 3; val details = 4
     val actions = buildList {
         add(MenuAction("programme_details", stringResource(R.string.content_programme_details), OwnTVIcon.INFO, group = details, onClick = onDetails))
-        if (channel.catchup) add(MenuAction("catchup", stringResource(if (hasGuide) R.string.content_channel_archive else R.string.content_catchup), OwnTVIcon.REWIND, group = watch, onClick = onCatchup))
+        if (channel.catchup) add(MenuAction("catchup", stringResource(R.string.content_catchup), OwnTVIcon.REWIND, group = watch, onClick = onCatchup))
         // Record this channel from now. The guide's Record needs a programme, so a channel
         // the provider publishes no guide for can only be recorded from here. While it records, the
         // same row stops it — pressing Record again would start a second copy on another connection.
@@ -1283,7 +1252,7 @@ private fun ChannelContextMenu(
                     .focusGroup(),
             ) {
                 tv.own.owntv.ui.stage.StageMenuHeader(
-                    title = listOfNotNull(channel.number?.takeIf { showNumber }?.toString(), ProviderTags.parse(channel.name).name).joinToString(" · "),
+                    title = listOfNotNull(channel.number?.toString(), ProviderTags.parse(channel.name).name).joinToString(" · "),
                     subtitle = subtitle,
                     leading = {
                         LivePlate(channel.displayLogoUrl, 70.mpx, 50.mpx)
@@ -1333,11 +1302,6 @@ private fun CatchupDialog(
     onDismiss: () -> Unit,
 ) {
     val formatTime = rememberSystemTimeFormatter()
-    val settingsVm: SettingsViewModel = koinViewModel()
-    val chNavEnabled by settingsVm.chNavEnabled.collectAsStateWithLifecycle()
-    val chNavUpSkip by settingsVm.chNavUpSkip.collectAsStateWithLifecycle()
-    val chNavDownSkip by settingsVm.chNavDownSkip.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
     val list by androidx.compose.runtime.produceState<List<tv.own.owntv.core.database.entity.EpgProgrammeEntity>?>(initialValue = null) {
         value = runCatching { loadProgrammes() }.getOrDefault(emptyList())
     }
@@ -1383,36 +1347,11 @@ private fun CatchupDialog(
                     Text(stringResource(R.string.content_catchup_empty), style = tv.own.owntv.ui.theme.stageText(18, 500), color = tv.own.owntv.ui.theme.StageColors.Muted)
                 }
             } else {
-                // CH+ / CH− page the list as they do every other list: the row jumped to takes over
-                // [firstFocus], so the focus request lands on it.
-                val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-                var targetIndex by remember(progs) { androidx.compose.runtime.mutableIntStateOf(0) }
-                var focusedIndex by remember(progs) { androidx.compose.runtime.mutableIntStateOf(0) }
-                var listFocused by remember { mutableStateOf(false) }
-                LazyColumn(
-                    Modifier.fillMaxWidth().weight(1f, fill = false)
-                        .onFocusChanged { listFocused = it.hasFocus }
-                        .chNavPaging(
-                            enabled = chNavEnabled,
-                            upSkip = chNavUpSkip,
-                            downSkip = chNavDownSkip,
-                            isFocused = { listFocused },
-                            lastIndex = { progs.lastIndex },
-                            currentTargetIndex = { focusedIndex },
-                            onJumpToIndex = { idx ->
-                                targetIndex = idx
-                                scope.jumpLazyListTo(listState, idx) { firstFocus.requestFocus() }
-                            },
-                        ),
-                    state = listState,
-                    verticalArrangement = Arrangement.spacedBy(2.mpx),
-                ) {
-                    itemsIndexed(progs, key = { _, p -> p.id }) { index, p ->
+                LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.mpx)) {
+                    items(progs, key = { it.id }) { p ->
                         tv.own.owntv.ui.stage.StagePopupOption(
                             title = p.title, subtitle = formatCatchupTime(p.startMs, p.stopMs, formatTime), onClick = { onPick(p) },
-                            modifier = Modifier
-                                .onFocusChanged { if (it.isFocused) focusedIndex = index }
-                                .then(if (index == targetIndex) Modifier.focusRequester(firstFocus) else Modifier),
+                            modifier = if (p == progs.first()) Modifier.focusRequester(firstFocus) else Modifier,
                             leading = { tv.own.owntv.ui.stage.StagePopupIcon(tv.own.owntv.ui.components.OwnTVIcon.CATCHUP) },
                         )
                     }
@@ -1444,9 +1383,6 @@ internal fun EpgMatchDialog(
     // One-shot, so later search-driven reloads don't steal focus from the field while typing.
     val firstItemFocus = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
-    // The buttons sit below a list of up to a few hundred guide channels, so ▶ on any row jumps to them:
-    // walking the whole list down was the only other way to reach Clear match.
-    val buttonsFocus = remember { FocusRequester() }
     var didInitialFocus by remember { mutableStateOf(false) }
     LaunchedEffect(results) {
         if (didInitialFocus || results == null) return@LaunchedEffect
@@ -1485,16 +1421,7 @@ internal fun EpgMatchDialog(
                         style = tv.own.owntv.ui.theme.stageText(18, 500), color = tv.own.owntv.ui.theme.StageColors.Muted,
                         modifier = Modifier.padding(horizontal = 14.mpx, vertical = 12.mpx),
                     )
-                    else -> LazyColumn(
-                        Modifier.fillMaxWidth().height(400.mpx).onPreviewKeyEvent { e ->
-                            if (e.key == Key.DirectionRight) {
-                                if (e.type == KeyEventType.KeyDown) runCatching { buttonsFocus.requestFocus() }
-                                true
-                            } else {
-                                false
-                            }
-                        },
-                    ) {
+                    else -> LazyColumn(Modifier.fillMaxWidth().height(400.mpx)) {
                         items(list, key = { it.epgChannelId }) { epg ->
                             tv.own.owntv.ui.stage.StageMenuItem(
                                 text = epg.displayName ?: epg.epgChannelId,
@@ -1510,13 +1437,8 @@ internal fun EpgMatchDialog(
                     Modifier.fillMaxWidth().padding(top = 14.mpx),
                     horizontalArrangement = Arrangement.spacedBy(12.mpx, Alignment.End),
                 ) {
-                    if (currentMatch != null) {
-                        tv.own.owntv.ui.stage.StageButton(stringResource(R.string.content_clear_match), onClick = onClear, height = 56.mpx, textSize = 19, modifier = Modifier.focusRequester(buttonsFocus))
-                    }
-                    tv.own.owntv.ui.stage.StageButton(
-                        stringResource(R.string.content_close), onClick = onDismiss, height = 56.mpx, textSize = 19, tinted = true,
-                        modifier = if (currentMatch == null) Modifier.focusRequester(buttonsFocus) else Modifier,
-                    )
+                    if (currentMatch != null) tv.own.owntv.ui.stage.StageButton(stringResource(R.string.content_clear_match), onClick = onClear, height = 56.mpx, textSize = 19)
+                    tv.own.owntv.ui.stage.StageButton(stringResource(R.string.content_close), onClick = onDismiss, height = 56.mpx, textSize = 19, tinted = true)
                 }
             }
         }
@@ -1537,7 +1459,7 @@ internal fun EpgOffsetDialog(
     onSet: (Int?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var minutes by remember { mutableIntStateOf(currentMinutes ?: globalMinutes) }
+    var minutes by remember { mutableStateOf(currentMinutes ?: globalMinutes) }
     val valueFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(60); runCatching { valueFocus.requestFocus() } }
     tv.own.owntv.ui.stage.StagePopup(

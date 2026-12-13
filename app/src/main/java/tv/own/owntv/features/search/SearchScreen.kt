@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -159,17 +158,10 @@ fun SearchScreen(
     liveVm: LiveViewModel,
     /** False while the fullscreen or mini player owns the picture. */
     previewEnabled: Boolean,
-    modifier: Modifier = Modifier,
     vm: SearchViewModel = koinViewModel(),
     returnToHomeOnBack: Boolean = false,
     onReturnToHome: () -> Unit = {},
-    /**
-     * Take focus on opening: the field, or the row a "Go to" left from. False when picked on the rail,
-     * which keeps focus like every other section; Right then enters through [onEntryHook].
-     */
-    focusOnOpen: Boolean = true,
-    /** Hands the shell Search's way in from the rail: the field. Null on leaving. */
-    onEntryHook: (((() -> Boolean)?) -> Unit)? = null,
+    modifier: Modifier = Modifier,
 ) {
     val query by vm.query.collectAsStateWithLifecycle()
     val results by vm.results.collectAsStateWithLifecycle()
@@ -184,7 +176,6 @@ fun SearchScreen(
     val nowPlaying by liveVm.nowPlaying.collectAsStateWithLifecycle()
     val nowNext by liveVm.nowNext.collectAsStateWithLifecycle()
     val livePreviewSetting by liveVm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val showChannelNumbers by liveVm.showChannelNumbers.collectAsStateWithLifecycle()
     val singleSessionBlocked by liveVm.previewBlockedSingleSession.collectAsStateWithLifecycle()
 
     val fieldFocus = remember { FocusRequester() }
@@ -240,13 +231,8 @@ fun SearchScreen(
 
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    DisposableEffect(onEntryHook) {
-        onEntryHook?.invoke { runCatching { fieldFocus.requestFocus() }.getOrDefault(false) }
-        onDispose { onEntryHook?.invoke(null) }
-    }
     // Back from a "Go to" lands on the row it left from; otherwise the field.
     LaunchedEffect(Unit) {
-        if (!focusOnOpen) return@LaunchedEffect
         val back = vm.lastFocusKey
         if (back != null) {
             repeat(30) {
@@ -397,7 +383,7 @@ fun SearchScreen(
                             val name = ProviderTags.parse(ch.name)
                             val line = listOfNotNull(
                                 e.row.categoryName?.takeIf { it.isNotBlank() }?.let { ProviderTags.parse(it).name },
-                                ch.number?.takeIf { showChannelNumbers }?.toString(),
+                                ch.number?.toString(),
                                 nowPlaying[ch.id],
                             ).joinToString(sep)
                             SearchRow(
@@ -453,7 +439,6 @@ fun SearchScreen(
                     previewEngine = liveVm.previewEngine,
                     showVideo = previewOn,
                     singleSessionBlocked = singleSessionBlocked,
-                    showNumber = showChannelNumbers,
                     modifier = panelModifier,
                 )
                 active is Entry.Movie -> PosterPanel(

@@ -2,7 +2,7 @@ package tv.own.owntv.ui.components
 
 import android.content.Context
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalContext
 import tv.own.owntv.core.sync.SyncContentTypes
 import tv.own.owntv.core.sync.SyncCounts
 import tv.own.owntv.core.sync.SyncProgressCounts
@@ -25,28 +25,28 @@ import tv.own.owntv.core.sync.warningText
 
 @Composable
 fun SyncCounts.breakdownText(includeEpg: Boolean = false): String =
-    breakdownText(LocalResources.current, includeEpg)
+    breakdownText(LocalContext.current.resources, includeEpg)
 
 @Composable
 fun SyncCounts.summaryText(includeEpg: Boolean = false): String =
-    summaryText(LocalResources.current, includeEpg)
+    summaryText(LocalContext.current.resources, includeEpg)
 
 @Composable
-fun SyncProgressCounts.displayText(): String = displayText(LocalResources.current)
+fun SyncProgressCounts.displayText(): String = displayText(LocalContext.current.resources)
 
 internal fun compactCount(context: Context, value: Int): String = compactCount(context.resources, value)
 
 @Composable
-fun SyncProgressDisplay.primaryText(): String = primaryText(LocalResources.current)
+fun SyncProgressDisplay.primaryText(): String = primaryText(LocalContext.current.resources)
 
 @Composable
-fun SyncProgressDisplay.detailText(): String = detailText(LocalResources.current)
+fun SyncProgressDisplay.detailText(): String = detailText(LocalContext.current.resources)
 
 @Composable
-fun SyncWarning.labelText(): String = labelText(LocalResources.current)
+fun SyncWarning.labelText(): String = labelText(LocalContext.current.resources)
 
 @Composable
-fun List<SyncWarning>.warningText(): String? = warningText(LocalResources.current)
+fun List<SyncWarning>.warningText(): String? = warningText(LocalContext.current.resources)
 
 @Composable
-fun SyncContentTypes.remainderText(): String? = remainderText(LocalResources.current)
+fun SyncContentTypes.remainderText(): String? = remainderText(LocalContext.current.resources)

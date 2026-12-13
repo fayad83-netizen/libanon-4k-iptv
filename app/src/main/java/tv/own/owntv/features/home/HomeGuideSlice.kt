@@ -1,6 +1,5 @@
 package tv.own.owntv.features.home
 
-import tv.own.owntv.features.shell.LocalShowChannelNumbers
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -161,7 +160,7 @@ fun ChannelPlate(channel: ChannelEntity, modifier: Modifier = Modifier) {
         fill = StageColors.ControlFill,
     ) {
         Text(
-            (if (LocalShowChannelNumbers.current) channel.number else null)?.toString() ?: channel.name.take(1).uppercase(),
+            channel.number?.toString() ?: channel.name.take(1).uppercase(),
             style = stageText(18, 800), color = StageColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis,
         )
     }
