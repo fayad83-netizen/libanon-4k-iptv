@@ -63,17 +63,25 @@ fun LiveTvScreen(
     var focusedChannel by remember { mutableStateOf<Channel?>(null) }
     var query by remember { mutableStateOf("") }
     var searchOpen by remember { mutableStateOf(false) }
-    val shown = remember(channels, selectedGroup, favoriteIds, recentIds, query) {
+    // تجميع مرة واحدة بدل فلترة آلاف القنوات عند كل حركة
+    val byGroup = remember(channels) { channels.groupBy { it.group } }
+    val byId = remember(channels) { channels.associateBy { it.id } }
+    val shown = remember(channels, byGroup, byId, selectedGroup, favoriteIds, recentIds, query) {
         val base = when (selectedGroup) {
             null -> channels
             "FAVORITE" -> channels.filter { it.id in favoriteIds }
-            "RECENTS" -> recentIds.mapNotNull { id -> channels.firstOrNull { it.id == id } }
-            else -> channels.filter { it.group == selectedGroup }
+            "RECENTS" -> recentIds.mapNotNull { byId[it] }
+            else -> byGroup[selectedGroup].orEmpty()
         }
         if (query.isBlank()) base else base.filter { it.name.contains(query, ignoreCase = true) }
     }
     val timeFmt = remember { SimpleDateFormat("HH:mm", Locale.ENGLISH) }
     val preview = focusedChannel ?: shown.firstOrNull()
+    // مشغّل المعاينة على مستوى الشاشة حتى نوقفه صراحة قبل فتح ملء الشاشة،
+    // فلا يتنافس اتصالان على اشتراك يسمح باتصال واحد فقط
+    val context = LocalContext.current
+    val previewPlayer = remember { PlayerManager(context, 10, false).also { it.exoPlayer.volume = 0f } }
+    DisposableEffect(Unit) { onDispose { previewPlayer.release() } }
 
     Row(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0A1E5E), Color(0xFF123A9E), Color(0xFF0A1E5E))))) {
         // التصنيفات
@@ -125,7 +133,10 @@ fun LiveTvScreen(
                     Modifier.fillMaxWidth()
                         .background(if (focused) FocusBrush else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)), RoundedCornerShape(8.dp))
                         .onFocusChanged { focused = it.isFocused; if (it.isFocused) focusedChannel = ch }
-                        .combinedClickable(onClick = { onChannelClick(ch) }, onLongClick = { onToggleFavorite(ch) })
+                        .combinedClickable(
+                            onClick = { previewPlayer.stop(); onChannelClick(ch) },
+                            onLongClick = { onToggleFavorite(ch) }
+                        )
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -148,16 +159,10 @@ fun LiveTvScreen(
         Column(Modifier.weight(0.44f).fillMaxHeight().padding(20.dp)) {
             if (preview != null) {
                 // معاينة فيديو حقيقية مثل IBO: تعمل بعد توقف التركيز قليلاً، بدون صوت
-                val context = LocalContext.current
-                val previewPlayer = remember { PlayerManager(context, 10, false).also { it.exoPlayer.volume = 0f } }
-                var previewStopped by remember { mutableStateOf(false) }
-                LaunchedEffect(preview.streamUrl, previewStopped) {
-                    if (!previewStopped) {
-                        delay(700)
-                        previewPlayer.play(preview.streamUrl, 0, preview.name)
-                    }
+                LaunchedEffect(preview.streamUrl) {
+                    delay(1200)
+                    previewPlayer.play(preview.streamUrl, 0, preview.name)
                 }
-                DisposableEffect(Unit) { onDispose { previewPlayer.release() } }
                 Box(
                     Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
@@ -215,7 +220,7 @@ private fun IboCategoryRow(name: String, selected: Boolean, modifier: Modifier =
                 if (focused) FocusBrush else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent)),
                 RoundedCornerShape(8.dp)
             )
-            .onFocusChanged { focused = it.isFocused; if (it.isFocused) onSelect() }
+            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(onClick = onSelect)
             .padding(horizontal = 12.dp, vertical = 10.dp)
     )
