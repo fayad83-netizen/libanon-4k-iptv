@@ -59,6 +59,7 @@ android {
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).
+        buildConfigField("String", "RELEASE_REPO", "\"fayad83-netizen/libanon-4k-iptv\"")
         buildConfigField(
             "boolean",
             "DIAGNOSTIC_BUILD",
