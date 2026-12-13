@@ -73,7 +73,20 @@ class LibanonViewModel(app: Application) : AndroidViewModel(app) {
         return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
     }
 
-    init { refreshExpiryFromTrial() }
+    init {
+        refreshExpiryFromTrial()
+        // عرض فوري من الذاكرة المحلية، والتحديث من السيرفر يأتي بعده
+        viewModelScope.launch {
+            repo.loadCache()?.let { cached ->
+                if (_channels.value.isEmpty()) {
+                    _channels.value = cached.channels
+                    _liveCategories.value = cached.liveCategories
+                    _movies.value = cached.movies
+                    _series.value = cached.series
+                }
+            }
+        }
+    }
 
     /** افتراضياً: نهاية الفترة التجريبية (7 أيام) — يُستبدل بتاريخ Xtream عند تسجيل الدخول */
     fun refreshExpiryFromTrial() {
@@ -110,6 +123,7 @@ class LibanonViewModel(app: Application) : AndroidViewModel(app) {
             _movies.value = loaded.movies
             _series.value = loaded.series
             _epg.value = loaded.epg
+            viewModelScope.launch { repo.saveCache(loaded) }
             settings.lastPlaylistId = entity.id
             if (entity.type == "XTREAM") refreshExpiryFromXtream(entity.url, entity.username, entity.password)
             else refreshExpiryFromTrial() // M3U / ملف: تاريخ الانتهاء يبقى فترة تجريبية فقط
