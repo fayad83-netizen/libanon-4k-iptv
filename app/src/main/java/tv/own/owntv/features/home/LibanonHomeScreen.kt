@@ -62,7 +62,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import tv.own.owntv.R
 import kotlinx.coroutines.delay
 import org.koin.androidx.compose.koinViewModel
 import tv.own.owntv.core.nav.MainSection
@@ -111,17 +113,19 @@ fun LibanonHomeScreen(
     val isConnected = sources.isNotEmpty()
     // Real account expiry from the Xtream/Stalker panel when OwnTV can read
     // it; otherwise an honest dash (M3U has no account expiry to show).
-    val expiryText = sourceExpiry.values.firstOrNull { it.isNotBlank() } ?: "—"
+    val expiryText = sourceExpiry.values.firstOrNull { it.isNotBlank() } ?: stringResource(R.string.libanon_no_expiry)
 
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
         while (true) { now = System.currentTimeMillis(); delay(1000) }
     }
-    val timeText = remember(now) {
-        SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date(now))
+    val timePattern = stringResource(R.string.libanon_time_pattern)
+    val datePattern = stringResource(R.string.libanon_date_pattern)
+    val timeText = remember(now, timePattern) {
+        SimpleDateFormat(timePattern, Locale.ENGLISH).format(Date(now))
     }
-    val dateText = remember(now) {
-        SimpleDateFormat("EEEE, dd MMMM yyyy", Locale.ENGLISH).format(Date(now))
+    val dateText = remember(now, datePattern) {
+        SimpleDateFormat(datePattern, Locale.ENGLISH).format(Date(now))
     }
 
     var focusedPill by remember { mutableIntStateOf(-1) }
@@ -180,22 +184,22 @@ fun LibanonHomeScreen(
                         Column {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 BasicText(
-                                    "LIBANON ",
+                                    stringResource(R.string.libanon_logo),
                                     style = TextStyle(color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp),
                                 )
                                 BasicText(
-                                    "4K",
+                                    stringResource(R.string.libanon_4k),
                                     style = TextStyle(color = LibanonColors.Red, fontSize = 52.sp, fontWeight = FontWeight.ExtraBold),
                                 )
                             }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.width(52.dp).height(2.dp).background(Color.White.copy(alpha = 0.7f)))
-                                BasicText("  ★ ", style = TextStyle(color = LibanonColors.GreenBright, fontSize = 18.sp))
+                                BasicText(stringResource(R.string.libanon_star_left), style = TextStyle(color = LibanonColors.GreenBright, fontSize = 18.sp))
                                 BasicText(
-                                    "IPTV",
+                                    stringResource(R.string.libanon_iptv),
                                     style = TextStyle(color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 6.sp),
                                 )
-                                BasicText(" ★  ", style = TextStyle(color = LibanonColors.GreenBright, fontSize = 18.sp))
+                                BasicText(stringResource(R.string.libanon_star_right), style = TextStyle(color = LibanonColors.GreenBright, fontSize = 18.sp))
                                 Box(Modifier.width(52.dp).height(2.dp).background(Color.White.copy(alpha = 0.7f)))
                             }
                         }
@@ -209,17 +213,17 @@ fun LibanonHomeScreen(
                 // ===== Pills =====
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     LibanonPillButton(
-                        "ADD PLAYLIST", focusedPill == 0,
+                        stringResource(R.string.libanon_add_playlist), focusedPill == 0,
                         { focused -> if (focused) focusedPill = 0 else if (focusedPill == 0) focusedPill = -1; trackFocus(focused) },
                         onAddPlaylist,
                     )
                     LibanonPillButton(
-                        "CHANGE SERVER", focusedPill == 1,
+                        stringResource(R.string.libanon_change_server), focusedPill == 1,
                         { focused -> if (focused) focusedPill = 1 else if (focusedPill == 1) focusedPill = -1; trackFocus(focused) },
                         onChangeServer,
                     )
                     LibanonPillButton(
-                        "SETTINGS", focusedPill == 2,
+                        stringResource(R.string.libanon_settings), focusedPill == 2,
                         { focused -> if (focused) focusedPill = 2 else if (focusedPill == 2) focusedPill = -1; trackFocus(focused) },
                         { onSelectSection(MainSection.SETTINGS) },
                         leading = { LibanonGlyph(Icons.Default.Settings, Color.White) },
@@ -230,25 +234,25 @@ fun LibanonHomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     val cardModifier = Modifier.weight(1f).height(260.dp)
                     LibanonHomeCard(
-                        "LIVE TV", focusedCard == 0,
+                        stringResource(R.string.libanon_live_tv), focusedCard == 0,
                         { focused -> if (focused) focusedCard = 0 else if (focusedCard == 0) focusedCard = -1; trackFocus(focused) },
                         { onSelectSection(MainSection.LIVE_TV) },
                         modifier = cardModifier.focusRequester(liveTvFocus),
                     ) { TvPlayIcon(size = 92.dp) }
                     LibanonHomeCard(
-                        "MOVIES", focusedCard == 1,
+                        stringResource(R.string.libanon_movies), focusedCard == 1,
                         { focused -> if (focused) focusedCard = 1 else if (focusedCard == 1) focusedCard = -1; trackFocus(focused) },
                         { onSelectSection(MainSection.MOVIES) },
                         modifier = cardModifier,
                     ) { ClapperIcon(size = 92.dp) }
                     LibanonHomeCard(
-                        "TV SERIES", focusedCard == 2,
+                        stringResource(R.string.libanon_tv_series), focusedCard == 2,
                         { focused -> if (focused) focusedCard = 2 else if (focusedCard == 2) focusedCard = -1; trackFocus(focused) },
                         { onSelectSection(MainSection.SERIES) },
                         modifier = cardModifier,
                     ) { FilmStripIcon(size = 92.dp) }
                     LibanonHomeCard(
-                        "CATCH UP", focusedCard == 3,
+                        stringResource(R.string.libanon_catch_up), focusedCard == 3,
                         { focused -> if (focused) focusedCard = 3 else if (focusedCard == 3) focusedCard = -1; trackFocus(focused) },
                         { onSelectSection(MainSection.EPG) },
                         modifier = cardModifier,
@@ -264,20 +268,20 @@ fun LibanonHomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LibanonGlyph(Icons.Default.Info, Color(0xFF64B5F6))
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Welcome to Libanon4K IPTV", style = TextStyle(color = Color.White, fontSize = 17.sp))
+                        BasicText(stringResource(R.string.libanon_welcome), style = TextStyle(color = Color.White, fontSize = 17.sp))
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LibanonGlyph(Icons.Default.Wifi, if (isConnected) LibanonColors.GreenBright else Color.Gray)
                         Spacer(Modifier.width(8.dp))
                         BasicText(
-                            if (isConnected) "Connected" else "Disconnected",
+                            stringResource(if (isConnected) R.string.libanon_connected else R.string.libanon_disconnected),
                             style = TextStyle(color = if (isConnected) LibanonColors.GreenBright else Color.Gray, fontSize = 17.sp),
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LibanonGlyph(Icons.Default.DateRange, Color.White)
                         Spacer(Modifier.width(8.dp))
-                        BasicText("Expire: $expiryText", style = TextStyle(color = Color.White, fontSize = 17.sp))
+                        BasicText(stringResource(R.string.libanon_expire, expiryText), style = TextStyle(color = Color.White, fontSize = 17.sp))
                     }
                 }
             }
