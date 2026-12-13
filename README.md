@@ -199,3 +199,5 @@ ibo-player-android-tv/
 Private MVP for Nizar. The LIBANON 4K branding and reference image were
 provided by the user. IBO Player is a trademark of its own developer;
 this is an independent player implementation, not affiliated with IBO Player.
+
+<!-- v1.2.2 speed build -->
