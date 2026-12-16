@@ -338,14 +338,14 @@ open class MainActivity : ComponentActivity() {
             // Libanon 4K (IBO-like startup): never block on profile choice or onboarding.
             // Existing profile -> auto-select + authenticate; none -> create a default silently.
             var defaultProfileRequested by remember { mutableStateOf(false) }
+            val defaultProfileName = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.app_name)
             LaunchedEffect(profilesLoaded, loadedProfileId, profiles, switchProfileRequested) {
                 if (!profilesLoaded || switchProfileRequested || addingProfile) return@LaunchedEffect
                 val active = loadedProfileId ?: return@LaunchedEffect
                 when {
                     profiles.isEmpty() -> if (!defaultProfileRequested) {
                         defaultProfileRequested = true
-                        val defaultName = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.app_name)
-                        profilesVm.create(defaultName, 0, false, null, defaultName)
+                        profilesVm.create(defaultProfileName, 0, false, null, defaultProfileName)
                     }
                     active < 0L || profiles.none { it.id == active } -> {
                         val first = profiles.first()
