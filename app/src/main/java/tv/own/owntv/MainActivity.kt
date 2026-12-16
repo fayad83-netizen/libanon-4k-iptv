@@ -344,7 +344,8 @@ open class MainActivity : ComponentActivity() {
                 when {
                     profiles.isEmpty() -> if (!defaultProfileRequested) {
                         defaultProfileRequested = true
-                        profilesVm.create("Libanon 4K", 0, false, null, "Libanon 4K")
+                        val defaultName = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.app_name)
+                        profilesVm.create(defaultName, 0, false, null, defaultName)
                     }
                     active < 0L || profiles.none { it.id == active } -> {
                         val first = profiles.first()
