@@ -65,13 +65,9 @@ fun LocalizedContent(
     val hostConfig = LocalConfiguration.current
     val hostLocaleKey = hostConfig.locales.toLanguageTags()
     val wrapped = remember(hostContext, tag, hostConfig) { AppLocale.wrapForCompose(hostContext, tag) }
-    val layoutDirection = remember(tag, hostLocaleKey) {
-        if (wrapped.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) {
-            LayoutDirection.Rtl
-        } else {
-            LayoutDirection.Ltr
-        }
-    }
+    // Libanon 4K: fixed LTR layout like IBO Player (categories left, channels middle,
+    // preview right) even when the TV language is Arabic. Arabic text still shapes RTL.
+    val layoutDirection = LayoutDirection.Ltr
     val resources: Resources = wrapped.resources
     CompositionLocalProvider(
         LocalConfiguration provides resources.configuration,
