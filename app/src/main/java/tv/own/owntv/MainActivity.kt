@@ -326,7 +326,7 @@ open class MainActivity : ComponentActivity() {
             // tests. The policy checks the Room list, active-id membership, and authentication as
             // one decision; a future branch must not accidentally make the shell depend on only
             // one of the asynchronous inputs again.
-            val gateRequired = shouldShowProfileGate || switchProfileRequested
+            val gateRequired = switchProfileRequested // Libanon 4K: no "Who's watching?" gate at startup (IBO-like); picker only on explicit switch
             val authenticatedForActiveProfile = loadedProfileId != null &&
                 authenticatedProfileId == loadedProfileId
             val shellReady = tv.own.owntv.features.profiles.shellMayCompose(
@@ -335,6 +335,24 @@ open class MainActivity : ComponentActivity() {
                 authenticatedProfileId = authenticatedProfileId,
                 gateRequired = gateRequired,
             )
+            // Libanon 4K (IBO-like startup): never block on profile choice or onboarding.
+            // Existing profile -> auto-select + authenticate; none -> create a default silently.
+            var defaultProfileRequested by remember { mutableStateOf(false) }
+            LaunchedEffect(profilesLoaded, loadedProfileId, profiles, switchProfileRequested) {
+                if (!profilesLoaded || switchProfileRequested || addingProfile) return@LaunchedEffect
+                val active = loadedProfileId ?: return@LaunchedEffect
+                when {
+                    profiles.isEmpty() -> if (!defaultProfileRequested) {
+                        defaultProfileRequested = true
+                        profilesVm.create("Libanon 4K", 0, false, null, "Libanon 4K")
+                    }
+                    active < 0L || profiles.none { it.id == active } -> {
+                        val first = profiles.first()
+                        profilesVm.switchTo(first) { gateSession.authenticateProfile(first.id) }
+                    }
+                    else -> gateSession.authenticateProfile(active)
+                }
+            }
             // Back from a user-requested switch returns to the shell (the cold-start gate exits the app).
             BackHandler(enabled = switchProfileRequested && !addingProfile) {
                 gateSession.cancelSwitchProfileRequest(loadedProfileId)
@@ -435,22 +453,12 @@ open class MainActivity : ComponentActivity() {
                                 onCancel = { gateSession.cancelAddingProfile() },
                                 modifier = Modifier.fillMaxSize(),
                             )
-                            // First run (no profile yet) → full onboarding.
-                            profile < 0L -> Onboarding(
-                                firstRun = true,
-                                onDone = { profileId -> gateSession.authenticateProfile(profileId) },
-                                onCancel = {},
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            // First run: default profile is created silently (see above); no wizard.
+                            profile < 0L -> Unit
                             // A loaded list that does not contain the persisted active id is also
                             // recovery/onboarding, never permission to enter OwnTVShell. This covers
                             // both an empty restore window and a stale id left by an interrupted restore.
-                            !activeProfileKnown -> Onboarding(
-                                firstRun = false,
-                                onDone = { profileId -> gateSession.authenticateProfile(profileId) },
-                                onCancel = {},
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            !activeProfileKnown -> Unit // auto-select first profile (see above)
                             // Run 2+ (or a single locked profile): "Who's watching?" — choose a profile or add one.
                             // Also opens when the sidebar avatar is single-clicked (switchProfileRequested),
                             // which is the only way to switch when there's a single unpinned profile.
