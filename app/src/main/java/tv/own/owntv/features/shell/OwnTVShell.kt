@@ -146,9 +146,14 @@ fun OwnTVShell(
     // When focus was last sent to the rail on purpose: ◀ / ▶ from the content, or the app itself
     // ([focusRail]). A rail visit that follows neither does not open the floating rail (#7.1).
     var railKeyAt by remember { mutableLongStateOf(0L) }
+    // Libanon 4K home is full-width with no side rail and no status cluster
+    // (owner's reference design); the rail returns inside every section.
+    val isHome = selectedSection == MainSection.HOME
     val focusRail = {
-        railKeyAt = android.os.SystemClock.uptimeMillis()
-        runCatching { sidebarFocus.requestFocus() }
+        if (!isHome) {
+            railKeyAt = android.os.SystemClock.uptimeMillis()
+            runCatching { sidebarFocus.requestFocus() }
+        }
         Unit
     }
     val contentFocusManager = androidx.compose.ui.platform.LocalFocusManager.current
@@ -969,6 +974,7 @@ fun OwnTVShell(
             selectedSection == MainSection.SETTINGS -> { restoreFocus = true; onSelectSection(MainSection.MORE) }
             // Reached from a Search result: Back returns to Search once, its query, tab and row kept.
             searchReturn == selectedSection && focusedLayer != ShellLayer.SIDEBAR -> returnToSearch()
+            selectedSection == MainSection.HOME -> showExit = true
             focusedLayer == ShellLayer.SIDEBAR -> showExit = true
             else -> focusRail()
         }
@@ -1192,7 +1198,7 @@ fun OwnTVShell(
                             // edge (or beside a docked rail).
                             Modifier
                                 .padding(
-                                    start = if (navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
+                                    start = if (!isHome && navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
                                         tv.own.owntv.features.shell.components.railDockedReserve(navSize)
                                     } else 0.dp,
                                 )
@@ -1454,7 +1460,7 @@ fun OwnTVShell(
                 }
             }
           }
-            tv.own.owntv.features.shell.components.StageStatusCluster(
+            if (!isHome) tv.own.owntv.features.shell.components.StageStatusCluster(
                 continuePill = continueTarget?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(
@@ -1485,7 +1491,7 @@ fun OwnTVShell(
                 onPlaylistPillBounds = { playlistPillBounds = it },
                 modifier = Modifier.align(Alignment.TopEnd).onFocusChanged { clusterFocused = it.hasFocus }.focusGroup(),
             )
-            tv.own.owntv.features.shell.components.StageRail(
+            if (!isHome) tv.own.owntv.features.shell.components.StageRail(
                 state = railState,
                 size = railSize,
                 length = navLength,
