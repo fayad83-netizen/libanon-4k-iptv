@@ -85,16 +85,17 @@ import java.util.Locale
  * TV language would otherwise mirror the flag, logo and card order.
  */
 private object LibanonColors {
-    val NavyDeep = Color(0xFF050D33)
-    val Navy = Color(0xFF0A1A5A)
-    val NavyLight = Color(0xFF16247A)
-    val CardGradientTop = Color(0xFF2A3FBB)
-    val CardGradientBottom = Color(0xFF0E1B6B)
-    val PurpleGlow = Color(0xFF8B5CF6)
-    val PurpleBorder = Color(0xFFB388FF)
+    val NavyDeep = Color(0xFF02061F)
+    val Navy = Color(0xFF050E36)
+    val NavyLight = Color(0xFF0B1B57)
+    val CardGradientTop = Color(0xFF0C1A52)
+    val CardGradientBottom = Color(0xFF040A2C)
+    val PurpleGlow = Color(0xFF7C3AED)
+    val PurpleBorder = Color(0xFFE879F9)
+    val NeonBorder = Color(0xFF2E7CF6)
     val Red = Color(0xFFE53935)
     val GreenBright = Color(0xFF4CAF50)
-    val PillBlue = Color(0xFF1A2A7A)
+    val PillBlue = Color(0xFF08164A)
 }
 
 @Composable
@@ -112,7 +113,14 @@ fun LibanonHomeScreen(
     val isConnected = sources.isNotEmpty()
     // Real account expiry from the Xtream/Stalker panel when OwnTV can read
     // it; otherwise an honest dash (M3U has no account expiry to show).
-    val expiryText = sourceExpiry.values.firstOrNull { it.isNotBlank() } ?: stringResource(R.string.libanon_no_expiry)
+    val expiryText = (sourceExpiry.values.firstOrNull { it.isNotBlank() }
+        ?: stringResource(R.string.libanon_no_expiry)).map { c ->
+        when (c) {
+            in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+            in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+            else -> c
+        }
+    }.joinToString("")
 
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
@@ -172,7 +180,7 @@ fun LibanonHomeScreen(
             Column(
                 Modifier
                     .fillMaxSize()
-                    .padding(start = contentStart + 40.dp, end = 56.dp, top = 28.dp, bottom = 28.dp),
+                    .padding(start = 56.dp, end = 56.dp, top = 28.dp, bottom = 28.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 // ===== Top: logo + clock =====
@@ -397,11 +405,11 @@ private fun HistoryIcon(size: Dp, strokeWidth: Float = 9f) {
 private fun LebanonFlag(modifier: Modifier = Modifier) {
     Canvas(modifier) {
         val w = size.width; val h = size.height
-        drawRect(Color(0xFFED1C24), Offset(0f, 0f), Size(w, h * 0.25f))
-        drawRect(Color.White, Offset(0f, h * 0.25f), Size(w, h * 0.50f))
-        drawRect(Color(0xFFED1C24), Offset(0f, h * 0.75f), Size(w, h * 0.25f))
+        drawRect(Color(0xFF9E1B28), Offset(0f, 0f), Size(w, h * 0.25f))
+        drawRect(Color(0xFFD8D2C4), Offset(0f, h * 0.25f), Size(w, h * 0.50f))
+        drawRect(Color(0xFF8F1622), Offset(0f, h * 0.75f), Size(w, h * 0.25f))
         val cx = w * 0.5f
-        val green = Color(0xFF007A3D)
+        val green = Color(0xFF0B6B3A)
         val layers = listOf(
             Triple(0.33f, 0.16f, 0.47f), Triple(0.41f, 0.21f, 0.56f), Triple(0.49f, 0.26f, 0.65f),
         )
@@ -413,7 +421,17 @@ private fun LebanonFlag(modifier: Modifier = Modifier) {
             }, green)
         }
         drawRect(green, Offset(cx - w * 0.015f, h * 0.65f), Size(w * 0.03f, h * 0.07f))
-        drawRect(Color(0x22000000), Offset(0f, 0f), Size(w * 0.18f, h))
+        // Waving shading: soft vertical light/shadow folds over the cloth.
+        val folds = 14
+        for (i in 0 until folds) {
+            val x = w * i / folds
+            val phase = kotlin.math.sin(i * 1.35).toFloat()
+            val shade = if (phase > 0) Color.White.copy(alpha = 0.10f * phase)
+            else Color.Black.copy(alpha = -0.22f * phase)
+            drawRect(shade, Offset(x, 0f), Size(w / folds + 1f, h))
+        }
+        // Overall dark veil so the flag sits in the navy scene, not on it.
+        drawRect(Color(0x38020A2A), Offset(0f, 0f), Size(w, h))
     }
 }
 
@@ -425,13 +443,13 @@ private fun LibanonBackground(modifier: Modifier = Modifier) {
             Brush.verticalGradient(listOf(LibanonColors.NavyDeep, LibanonColors.Navy, LibanonColors.NavyDeep)),
         ),
     ) {
-        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.62f).fillMaxHeight(0.78f)) {
+        Box(Modifier.align(Alignment.TopEnd).fillMaxWidth(0.60f).fillMaxHeight(0.66f)) {
             LebanonFlag(Modifier.fillMaxSize())
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.horizontalGradient(
                         0f to LibanonColors.NavyDeep,
-                        0.35f to Color.Transparent,
+                        0.45f to Color.Transparent,
                         1f to Color.Transparent,
                     ),
                 ),
@@ -445,7 +463,7 @@ private fun LibanonBackground(modifier: Modifier = Modifier) {
                     ),
                 ),
             )
-            Box(Modifier.fillMaxSize().background(Color(0x14050D33)))
+            Box(Modifier.fillMaxSize().background(Color(0x2E02061F)))
         }
     }
 }
@@ -469,7 +487,7 @@ private fun LibanonPillButton(
             )
             .border(
                 width = if (focused) 2.dp else 1.dp,
-                color = if (focused) LibanonColors.PurpleBorder else Color(0xFF3D4FB0),
+                color = if (focused) LibanonColors.PurpleBorder else LibanonColors.NeonBorder.copy(alpha = 0.65f),
                 shape = shape,
             )
             .onFocusChanged { onFocusChanged(it.isFocused) }
@@ -507,7 +525,7 @@ private fun LibanonHomeCard(
             )
             .border(
                 width = if (focused) 3.dp else 1.dp,
-                color = if (focused) LibanonColors.PurpleBorder else Color(0xFF2E3FA0),
+                color = if (focused) LibanonColors.PurpleBorder else LibanonColors.NeonBorder.copy(alpha = 0.8f),
                 shape = shape,
             )
             .onFocusChanged { onFocusChanged(it.isFocused) }
@@ -530,7 +548,11 @@ private fun LibanonHomeCard(
                 Modifier
                     .width(90.dp).height(4.dp)
                     .background(
-                        if (focused) LibanonColors.PurpleBorder else Color.Transparent,
+                        if (focused) Brush.horizontalGradient(
+                            listOf(LibanonColors.PurpleGlow, LibanonColors.PurpleBorder),
+                        ) else Brush.horizontalGradient(
+                            listOf(Color.Transparent, Color.Transparent),
+                        ),
                         RoundedCornerShape(2.dp),
                     ),
             )
