@@ -113,14 +113,19 @@ fun LibanonHomeScreen(
     val isConnected = sources.isNotEmpty()
     // Real account expiry from the Xtream/Stalker panel when OwnTV can read
     // it; otherwise an honest dash (M3U has no account expiry to show).
-    val expiryText = (sourceExpiry.values.firstOrNull { it.isNotBlank() }
-        ?: stringResource(R.string.libanon_no_expiry)).map { c ->
-        when (c) {
-            in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
-            in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
-            else -> c
+    val expiryRaw = sourceExpiry.values.firstOrNull { it.isNotBlank() }
+        ?: stringResource(R.string.libanon_no_expiry)
+    val expiryText = buildString {
+        expiryRaw.forEach { c ->
+            append(
+                when (c) {
+                    in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
+                    in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
+                    else -> c
+                },
+            )
         }
-    }.joinToString("")
+    }
 
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) {
