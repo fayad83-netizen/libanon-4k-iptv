@@ -293,7 +293,7 @@ fun LibanonHomeScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         LibanonGlyph(Icons.Default.DateRange, Color.White)
                         Spacer(Modifier.width(8.dp))
-                        BasicText(stringResource(R.string.libanon_expire, "\u2066" + expiryText + "\u2069"), style = TextStyle(color = Color.White, fontSize = 17.sp))
+                        BasicText(stringResource(R.string.libanon_expire, expiryText), style = TextStyle(color = Color.White, fontSize = 17.sp))
                     }
                 }
             }
