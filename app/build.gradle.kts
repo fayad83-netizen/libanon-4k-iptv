@@ -51,11 +51,11 @@ android {
         // need a manual edit here. The fallbacks are only used for local/debug builds — pinned HIGH
         // (99999, mirroring versionName 99.99.99) so a local/debug APK is always "newer" than any
         // published release and installs straight over it (no INSTALL_FAILED_VERSION_DOWNGRADE).
-        versionCode = (System.getenv("VERSION_CODE") ?: "32").toInt()
+        versionCode = (System.getenv("VERSION_CODE") ?: "33").toInt()
         // CI injects VERSION_NAME from the git tag for releases. The fallback is only ever used by
         // LOCAL builds (i.e. debug), so we pin it to 99.99.99 — that way a dev build is always "newer"
         // than any published release and the in-app updater never offers an "update" while developing.
-        versionName = System.getenv("VERSION_NAME") ?: "3.0.2"
+        versionName = System.getenv("VERSION_NAME") ?: "3.0.3"
 
         // Opt-in local diagnostic APKs keep the rolling playback trace enabled even when they are
         // release-signed (so they can update an installed production build without changing its data).
@@ -181,9 +181,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
-            if (releaseKeystore != null) {
-                signingConfig = signingConfigs.getByName("release")
-            }
+            // Libanon 4K: ship the optimized release build signed with the same
+            // stable test key as debug, so it installs over previous versions.
+            signingConfig = signingConfigs.getByName(
+                if (releaseKeystore != null) "release" else "stableDebug"
+            )
         }
     }
 
