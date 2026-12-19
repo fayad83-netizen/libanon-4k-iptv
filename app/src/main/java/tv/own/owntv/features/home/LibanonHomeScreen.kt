@@ -115,15 +115,16 @@ fun LibanonHomeScreen(
     // it; otherwise an honest dash (M3U has no account expiry to show).
     val expiryRaw = sourceExpiry.values.firstOrNull { it.isNotBlank() }
         ?: stringResource(R.string.libanon_no_expiry)
+    // Arabic DateFormat embeds bidi marks that reorder the date segments;
+    // strip them and normalise digits so the date reads left-to-right.
     val expiryText = buildString {
         expiryRaw.forEach { c ->
-            append(
-                when (c) {
-                    in '\u0660'..'\u0669' -> '0' + (c - '\u0660')
-                    in '\u06F0'..'\u06F9' -> '0' + (c - '\u06F0')
-                    else -> c
-                },
-            )
+            when {
+                c in '\u0660'..'\u0669' -> append('0' + (c - '\u0660'))
+                c in '\u06F0'..'\u06F9' -> append('0' + (c - '\u06F0'))
+                c.code in 0x200E..0x200F || c.code in 0x202A..0x202E || c.code in 0x2066..0x2069 -> Unit
+                else -> append(c)
+            }
         }
     }
 
