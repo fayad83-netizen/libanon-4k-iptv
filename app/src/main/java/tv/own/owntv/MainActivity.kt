@@ -63,14 +63,14 @@ open class MainActivity : ComponentActivity() {
          * beyond ~2s of splash is a perceived-responsiveness regression even though the app is doing
          * strictly less work than before.
          */
-        private const val SPLASH_TIMEOUT_MS = 2_000L
+        private const val SPLASH_TIMEOUT_MS = 1_200L
 
         /**
          * How much longer, once the profile is known, the splash waits for the start-up screen. Home settles
          * at once, so only a start on the last channel ever waits; on a 55k-channel playlist on the TCL that
          * took 2.2–3.3 s from launch, and a shorter wait showed Home for a moment before Live TV or the Guide.
          */
-        private const val STARTUP_SETTLE_TIMEOUT_MS = 3_000L
+        private const val STARTUP_SETTLE_TIMEOUT_MS = 1_500L
     }
 
     /**
@@ -178,8 +178,9 @@ open class MainActivity : ComponentActivity() {
      * is work the first query would have done anyway. A timeout is treated as "healthy" so a slow
      * device never sits on a blank window.
      */
-    private fun probeDatabase(): String? {
-        var error: String? = null
+    private fun probeDatabase(onError: (String) -> Unit) {
+        // Libanon 4K: never block first frame on the probe. It runs in the
+        // background; a real failure still surfaces the recovery screen.
         val worker = Thread {
             // Core configures a SQLiteDriver, and `openHelper` throws outright
             // once one is set. Opening a connection is what this probe was always really doing —
@@ -188,12 +189,14 @@ open class MainActivity : ComponentActivity() {
                 kotlinx.coroutines.runBlocking {
                     get<tv.own.owntv.core.database.OwnTVDatabase>().useWriterConnection { }
                 }
-            }.onFailure { error = it.message ?: it.javaClass.simpleName }
+            }.onFailure {
+                val error = it.message ?: it.javaClass.simpleName
+                Log.e(TAG, "database probe failed: $error")
+                runOnUiThread { onError(error) }
+            }
+            Perf.stamp("db-probed")
         }
         worker.start()
-        worker.join(DB_PROBE_TIMEOUT_MS)
-        if (error != null) Log.e(TAG, "database probe failed: $error")
-        return error
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -217,26 +220,23 @@ open class MainActivity : ComponentActivity() {
         }
         pendingDeepLink = LauncherDeepLink.parse(intent.data)
         Log.d(TAG, "onCreate deepLinkHost=${intent.data?.host} deepLinkType=${pendingDeepLink?.javaClass?.simpleName ?: "none"}")
-        val dbError = probeDatabase()
-        if (dbError != null) {
-            contentReady = true // the recovery screen IS the destination — don't hold the splash over it
-            startupSettled = true
-            setContent {
+        var dbError by mutableStateOf<String?>(null)
+        probeDatabase { dbError = it }
+        setContent {
+            val recoveryError = dbError
+            if (recoveryError != null) {
+                contentReady = true
+                startupSettled = true
                 tv.own.owntv.features.recovery.DatabaseRecoveryScreen(
-                    message = dbError,
+                    message = recoveryError,
                     onRetry = { recreate() },
                     onResetData = {
-                        // Explicit, twice-confirmed user choice — the only thing that clears a
-                        // database SQLite refuses to open. Never automatic: automatic deletion was a real bug once.
                         runCatching { deleteDatabase(tv.own.owntv.core.database.OwnTVDatabase.NAME) }
                         finishAffinity()
                     },
                 )
+                return@setContent
             }
-            return
-        }
-        Perf.stamp("db-probed") // main thread was blocked here: everything above is pre-composition
-        setContent {
             // First composition pass — splits "process start → Compose is running" from
             // "Compose is running → the destination's data arrived".
             // Deliberately a Unit-returning remember: the point is the side effect happening DURING
