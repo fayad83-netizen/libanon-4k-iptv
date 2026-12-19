@@ -132,6 +132,13 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
             modules(coreModule, appModule, databaseModule, dataModule, playerModule)
         }
         Perf.stamp("koin-started")
+        // Libanon 4K: everything below is non-essential for the first frame;
+        // defer it so the home screen draws before these starters compete.
+        appScope.launch(kotlinx.coroutines.Dispatchers.Main) {
+            kotlinx.coroutines.delay(1_500L)
+            runCatching { startDeferredServices() }
+        }
+        if (false) {
         // A chosen icon colour ("Later", the first-run pick, a restore) reaches the launcher when the app
         // is next in the background, never while it is on screen.
         tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
@@ -171,6 +178,29 @@ class OwnTVApp : Application(), SingletonImageLoader.Factory, androidx.work.Conf
         // took seconds to appear. It was also redundant: content only ever changes via a sync, and every sync
         // already re-runs ANALYZE in finalize(), so the launch-time re-analyze was pure recurring tax. With it
         // off the launch path, the grids' first indexed query returns in well under a second.
+        }
+    }
+
+    /** Starters deferred past first frame (see onCreate). */
+    private fun startDeferredServices() {
+        tv.own.owntv.core.brand.AppIconSwitcher.start(this, GlobalContext.get().get())
+        tv.own.owntv.features.autostart.AutoStart.onAppStarted(this)
+        tv.own.owntv.player.PlaybackStartup.start(
+            context = this,
+            scope = appScope,
+            settings = GlobalContext.get().get(),
+        )
+        tv.own.owntv.features.autostart.AutoStartProfileGate(this).register()
+        appScope.launch {
+            runCatching {
+                GlobalContext.get().get<tv.own.owntv.core.settings.SettingsRepository>().applyStageDefaults()
+            }
+        }
+        appScope.launch {
+            kotlinx.coroutines.delay(SPORTS_START_DELAY_MS)
+            runCatching { GlobalContext.get().get<tv.own.owntv.core.sports.SportsRepository>().appStarted() }
+        }
+        runCatching { GlobalContext.get().get<tv.own.owntv.core.sync.work.LocalAutoSyncStarter>().start(periodic = false) }
     }
 
     /**
