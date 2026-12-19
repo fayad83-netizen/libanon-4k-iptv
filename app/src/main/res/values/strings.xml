@@ -18,7 +18,7 @@
     <string name="libanon_welcome">Welcome to Libanon4K IPTV</string>
     <string name="libanon_connected">Connected</string>
     <string name="libanon_disconnected">Disconnected</string>
-    <string name="libanon_expire">Expire: %1$s</string>
+    <string name="libanon_expire">Expire: \u2066%1$s\u2069</string>
     <string name="libanon_no_expiry">—</string>
     <string name="libanon_time_pattern">HH:mm</string>
     <string name="libanon_date_pattern">EEEE, dd MMMM yyyy</string>
