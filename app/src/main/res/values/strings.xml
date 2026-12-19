@@ -2,6 +2,7 @@
 <resources>
     <!-- Libanon 4K IPTV branding: app_name overrides the core library's. -->
     <string name="app_name">Libanon 4K IPTV</string>
+    <string name="content_exit_owntv">Exit Libanon 4K IPTV?</string>
     <string name="libanon_logo">LIBANON </string>
     <string name="libanon_4k">4K</string>
     <string name="libanon_iptv">IPTV</string>
