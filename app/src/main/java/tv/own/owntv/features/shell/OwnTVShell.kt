@@ -147,10 +147,12 @@ fun OwnTVShell(
     // ([focusRail]). A rail visit that follows neither does not open the floating rail (#7.1).
     var railKeyAt by remember { mutableLongStateOf(0L) }
     // Libanon 4K home is full-width with no side rail and no status cluster
-    // (owner's reference design); the rail returns inside every section.
+    // (owner's reference design). Live TV is likewise full-width: its own three panes
+    // (categories / channels / preview) replace the shell rail. Other sections keep it.
     val isHome = selectedSection == MainSection.HOME
+    val isLive = selectedSection == MainSection.LIVE_TV
     val focusRail = {
-        if (!isHome) {
+        if (!isHome && !isLive) {
             railKeyAt = android.os.SystemClock.uptimeMillis()
             runCatching { sidebarFocus.requestFocus() }
         }
@@ -491,10 +493,11 @@ fun OwnTVShell(
 
     // Per-profile startup action runs once when the authenticated shell first appears. With one unlocked
     // profile that is immediately; profile/PIN gates keep the shell out of composition until authorized.
+    var startupDone by remember { mutableStateOf(false) }
     val resumeSettings = koinInject<tv.own.owntv.core.settings.SettingsRepository>()
     val startupChannelUnavailable = androidx.compose.ui.res.stringResource(tv.own.owntv.R.string.settings_startup_channel_unavailable)
     LaunchedEffect(Unit) {
-        if (playerMode != PlayerMode.NONE) { onStartupSettled(); return@LaunchedEffect }
+        if (playerMode != PlayerMode.NONE) { startupDone = true; onStartupSettled(); return@LaunchedEffect }
         val pid = resumeSettings.activeProfileId.first()
         when (val startupMode = resumeSettings.startupMode(pid).first()) {
             tv.own.owntv.core.settings.StartupMode.LAST_CHANNEL -> {
@@ -571,6 +574,7 @@ fun OwnTVShell(
             tv.own.owntv.core.settings.StartupMode.HOME -> Unit
         }
         tv.own.owntv.core.util.Perf.stamp("startup-settled")
+        startupDone = true
         onStartupSettled()
     }
 
@@ -641,6 +645,32 @@ fun OwnTVShell(
         restoreFocus = true
         focusRail()
         Unit
+    }
+    // Libanon 4K Live entry (IBO-style): entering Live TV resumes the last watched channel
+    // fullscreen; OK there opens the three-pane browser, BACK in the browser returns here.
+    // With no last channel the browser simply opens on a sensible category/channel.
+    // Only a real section transition counts — returning from fullscreen to the browser, a
+    // Search "go to channel", the Guide view and the startup choice are left alone.
+    var previousSection by remember { mutableStateOf(selectedSection) }
+    val currentSection by rememberUpdatedState(selectedSection)
+    LaunchedEffect(selectedSection, startupDone) {
+        val from = previousSection
+        previousSection = selectedSection
+        if (!startupDone) return@LaunchedEffect
+        if (selectedSection != MainSection.LIVE_TV || from == MainSection.LIVE_TV) return@LaunchedEffect
+        if (playerMode != PlayerMode.NONE || searchReturn == MainSection.LIVE_TV) return@LaunchedEffect
+        if (liveVm.liveView.value == tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE) return@LaunchedEffect
+        if (liveVm.externalPlayerOn.value) return@LaunchedEffect
+        val ch = liveVm.lastWatchedLiveChannel()?.takeIf { liveVm.isVisibleToActiveProfile(it) }
+        if (ch == null) {
+            restoreFocus = true
+            return@LaunchedEffect
+        }
+        if (currentSection != MainSection.LIVE_TV || playerMode != PlayerMode.NONE) return@LaunchedEffect
+        liveVm.revealChannel(ch)
+        zapSource = MainSection.LIVE_TV
+        liveVm.watchFullscreen(ch, emptyList())
+        playerMode = PlayerMode.FULLSCREEN
     }
     SealedPlaybackEffect(shellVm, liveVm, movieVm, seriesVm, player, { currentMultiview }, exitPlayer)
     // A one-stream playlist that a download was using: core paused the download; this asks what next.
@@ -961,7 +991,23 @@ fun OwnTVShell(
 
     BackHandler {
         when {
+            // Libanon 4K Live: BACK from fullscreen goes home (the browser is reached with OK);
+            // BACK in the browser returns to the playing channel fullscreen. Together with
+            // OK-in-fullscreen this gives Home -> fullscreen -> browser -> fullscreen -> Home.
+            playerMode == PlayerMode.FULLSCREEN && zapSource == MainSection.LIVE_TV &&
+                selectedSection == MainSection.LIVE_TV -> { exitPlayer(); onSelectSection(MainSection.HOME) }
             playerMode == PlayerMode.FULLSCREEN -> exitPlayer()
+            selectedSection == MainSection.LIVE_TV && playerMode == PlayerMode.NONE &&
+                searchReturn != MainSection.LIVE_TV &&
+                liveVm.liveView.value != tv.own.owntv.core.settings.SettingsRepository.LiveView.GUIDE -> {
+                val ch = previewChannel
+                if (ch != null && !liveVm.externalPlayerOn.value) {
+                    liveVm.watchFullscreen(ch, emptyList())
+                    openFullscreen(MainSection.LIVE_TV)
+                } else {
+                    onSelectSection(MainSection.HOME)
+                }
+            }
             showAvatarPicker -> showAvatarPicker = false
             showPlaylistPicker -> showPlaylistPicker = false
             showExit -> showExit = false
@@ -1198,7 +1244,7 @@ fun OwnTVShell(
                             // edge (or beside a docked rail).
                             Modifier
                                 .padding(
-                                    start = if (!isHome && navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
+                                    start = if (!isHome && !isLive && navStyle == tv.own.owntv.core.settings.SettingsRepository.NavStyle.DOCKED) {
                                         tv.own.owntv.features.shell.components.railDockedReserve(navSize)
                                     } else 0.dp,
                                 )
@@ -1460,7 +1506,7 @@ fun OwnTVShell(
                 }
             }
           }
-            if (!isHome) tv.own.owntv.features.shell.components.StageStatusCluster(
+            if (!isHome && !isLive) tv.own.owntv.features.shell.components.StageStatusCluster(
                 continuePill = continueTarget?.let { target ->
                     val live = target.kind == tv.own.owntv.features.home.ContinueKind.LIVE
                     tv.own.owntv.features.shell.components.ContinuePill(
@@ -1491,7 +1537,7 @@ fun OwnTVShell(
                 onPlaylistPillBounds = { playlistPillBounds = it },
                 modifier = Modifier.align(Alignment.TopEnd).onFocusChanged { clusterFocused = it.hasFocus }.focusGroup(),
             )
-            if (!isHome) tv.own.owntv.features.shell.components.StageRail(
+            if (!isHome && !isLive) tv.own.owntv.features.shell.components.StageRail(
                 state = railState,
                 size = railSize,
                 length = navLength,
@@ -1747,7 +1793,7 @@ fun OwnTVShell(
                     inert = showChannelList || showHistoryList || showCategoryBrowser || showSubtitleSearch || showLocalSubPicker || showOtherChannels,
                     onChannelUp = zap?.let { z -> { z(-1) } },
                     onChannelDown = zap?.let { z -> { z(1) } },
-                    onOpenChannelList = if (isTunedLive && liveCanZap) { { showChannelList = true } } else null,
+                    onOpenChannelList = if (isTunedLive) { { exitPlayer() } } else null, // Libanon 4K: OK/Left opens the three-pane Live browser; the same stream continues in its preview pane
                     // Live channels only, and only once Multiview is switched on: the channel on screen
                     // becomes tile 1 and the grid takes over. Everything it needs is already tuned.
                     onMultiview = if (multiviewEnabled && isTunedLive && previewChannel != null) {
@@ -1787,7 +1833,11 @@ fun OwnTVShell(
                     timeshiftOffsetSec = if (isTunedLive) { { timeshiftOffsetState.value } } else null,
                     onTuneToNumber = if (tv.own.owntv.player.numberKeysTune(directTuneEnabled, playerRemoteOptions) && isTunedLive && isLiveStream && !timeshifted && previewChannel != null) liveVm::tuneByNumber else null,
                     directTuneContextKey = previewChannel?.id ?: 0L,
-                    remoteOptions = playerRemoteOptions,
+                    // Libanon 4K: a short OK on a live channel opens the channel browser,
+                    // whatever the inherited player-button setting says.
+                    remoteOptions = if (isTunedLive) playerRemoteOptions.copy(
+                        shortOk = tv.own.owntv.core.settings.PlayerShortOkAction.CHANNEL_LIST,
+                    ) else playerRemoteOptions,
                     // Show the ACTUAL running engine (mpv when pinned OR auto-fallen-back), not just the pin —
                     // otherwise an auto-fallback to mpv still read "EXO". true = on mpv (pill shows MPV, teal).
                     compatMode = if (isTunedLive) !liveOnExo else null,
