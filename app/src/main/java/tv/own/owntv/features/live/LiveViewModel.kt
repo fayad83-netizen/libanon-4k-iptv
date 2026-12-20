@@ -1046,6 +1046,15 @@ class LiveViewModel(
         browseTo(channel)
     }
 
+    /**
+     * Libanon 4K: entering the Live browser is itself the user's intent to watch, so the preview
+     * pane may play the restored/focused channel immediately. Without this the pane stayed black
+     * until a channel row happened to take focus (focus often landed on the shell rail instead).
+     */
+    fun armPreview() {
+        _previewArmed.value = true
+    }
+
     /** Search's "Go to channel": the list scrolls to [reveal] and focuses it, then calls [revealDone]. */
     private val _reveal = MutableStateFlow<tv.own.owntv.features.search.Reveal?>(null)
     val reveal: StateFlow<tv.own.owntv.features.search.Reveal?> = _reveal.asStateFlow()
@@ -1379,11 +1388,10 @@ class LiveViewModel(
         // Leaving full-screen ends the rewind: the archive stream is torn down with the player, and the
         // 1 Hz "behind live" ticker would otherwise keep running against nothing for the rest of the session.
         clearTimeshift()
-        // With the in-pane preview enabled, the preview pane re-takes the ExoPlayer engine on the next
-        // focus and re-applies the preview mute — so we can leave it running here. But when live preview
-        // is OFF, nothing ever re-takes it, and the engine would keep decoding the (unmuted) channel's
-        // audio in the background after exit. Stop it so leaving fullscreen actually silences the stream.
-        if (!livePreviewEnabled.value) live.stopExo()
+        // Libanon 4K: the Live browser's preview pane is always on, so it re-takes this same
+        // ExoPlayer engine/stream on return (one connection, no restart) and re-applies the
+        // preview mute. Leaving Live TV stops the preview in the shell, so nothing decodes
+        // in the background after the user leaves the section.
     }
 
     fun clearLiveOnExo() {
