@@ -47,6 +47,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -127,7 +130,7 @@ fun LiveScreen(
     val selectedKey by vm.selectedKey.collectAsStateWithLifecycle()
     val count by vm.count.collectAsStateWithLifecycle()
     val favoriteIds by vm.favoriteIds.collectAsStateWithLifecycle()
-    val showChannelNumbers by vm.showChannelNumbers.collectAsStateWithLifecycle()
+    val showChannelNumbers = true // Libanon 4K: numbered channels, as in the reference workflow
     val externalPlayerOn by vm.externalPlayerOn.collectAsStateWithLifecycle()
     val catchupPlayer by vm.catchupPlayer.collectAsStateWithLifecycle()
     val previewChannel by vm.previewChannel.collectAsStateWithLifecycle()
@@ -139,8 +142,11 @@ fun LiveScreen(
     /** The search field's keyboard is open — ◀ then moves the text cursor, not to Categories. */
     var searchEditing by remember { mutableStateOf(false) }
     val sortMode by vm.sortMode.collectAsStateWithLifecycle()
-    val livePreviewSetting by vm.livePreviewEnabled.collectAsStateWithLifecycle()
-    val previewOnOk by vm.livePreviewOnOk.collectAsStateWithLifecycle()
+    // Libanon 4K Live (IBO-style behaviour): the preview pane is always on and follows focus;
+    // the inherited "preview off" / "OK previews first" settings no longer gate this screen.
+    val livePreviewSetting = true
+    val previewOnOk = false
+    LaunchedEffect(Unit) { vm.armPreview() }
     val paneChannel by vm.paneChannel.collectAsStateWithLifecycle()
     val channels = vm.channels.collectAsLazyPagingItems()
     val moveState by vm.moveState.collectAsStateWithLifecycle()
@@ -181,7 +187,7 @@ fun LiveScreen(
         // it until the user actually focuses a channel (then it plays normally).
         if (previewOnOk || !effectivePreview || !previewArmed) return@LaunchedEffect
         val ch = previewChannel ?: return@LaunchedEffect
-        delay(700)
+        delay(500)
         vm.playPreview(ch)
     }
     // With "OK previews first" the pane plays only what OK chose (or the channel just watched full
@@ -485,8 +491,10 @@ fun LiveScreen(
     val liveLayout by vm.liveLayout.collectAsStateWithLifecycle()
     val nowProgrammes by vm.nowProgrammes.collectAsStateWithLifecycle()
     val playlistMarks by vm.playlistMarks.collectAsStateWithLifecycle()
-    // Separate panels keeps the categories on screen; the Stage layout opens them as a sheet on Left.
-    val separate = liveLayout == tv.own.owntv.core.settings.SettingsRepository.LiveLayout.SEPARATE && lockedKey == null
+    // Libanon 4K Live is always the three-pane browser: categories left, numbered channels
+    // middle, preview + EPG right. The inherited Stage layout (categories hidden in a sheet)
+    // is not used on this screen; pinned lists (More) keep their single-pane form.
+    val separate = lockedKey == null
     var categoriesOpen by remember { mutableStateOf(false) }
     var sheetHadFocus by remember { mutableStateOf(false) }
     // The current channel's row. After a long-press that row carries contextFocus instead of selFocus
@@ -538,6 +546,28 @@ fun LiveScreen(
 
     // CH± in the categories moves the highlight only; OK picks.
     var catFocusIndex by remember { mutableStateOf<Int?>(null) }
+    // Libanon 4K: moving focus through the categories updates the channel list beside them
+    // (debounced, so fast scrolling does not reload per step). Sealed categories still need
+    // an explicit OK, which opens the PIN prompt instead of silently switching.
+    LaunchedEffect(catFocusIndex, railPaneFocused) {
+        val idx = catFocusIndex ?: return@LaunchedEffect
+        if (!railPaneFocused || lockedKey != null) return@LaunchedEffect
+        val item = railItems.getOrNull(idx) ?: return@LaunchedEffect
+        if (item.sealed || item.key == selectedKey) return@LaunchedEffect
+        delay(350)
+        if (railPaneFocused && catFocusIndex == idx) vm.select(item.key)
+    }
+    // Libanon 4K: the browser opens with focus on a channel row (the remembered/last one when
+    // there is one), never on a hidden shell rail. Retries while the first page loads, and
+    // stops as soon as the user has focus anywhere in the panes.
+    LaunchedEffect(Unit) {
+        if (lockedKey != null) return@LaunchedEffect
+        repeat(14) {
+            if (channelPaneFocused || railPaneFocused) return@LaunchedEffect
+            focusChannelList()
+            delay(350)
+        }
+    }
     // Browsing the categories (or the search field) keeps the preview playing, like a TV: only picking
     // another channel or leaving Live TV changes it.
     val categoriesModifier = Modifier
@@ -582,6 +612,9 @@ fun LiveScreen(
     val panelOn by settingsVm.panelWidthEnabled.getValue(PanelSection.LIVE).collectAsStateWithLifecycle()
     val stageSaved by settingsVm.liveStageWidths.collectAsStateWithLifecycle()
     val stageWidths = stageSaved.takeIf { panelOn && !separate }
+    // Libanon 4K: Live panes are fixed left-to-right (categories, channels, preview) even
+    // under an Arabic UI, so this screen forces LTR.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -592,7 +625,7 @@ fun LiveScreen(
         fun fx(px: Int) = screenW * (px / 1920f)
         val margin = fx(64)
         val row = screenW - margin * 2
-        val previewShown = if (separate) panelShares?.preview != 0 else stageWidths?.preview != 0
+        val previewShown = separate || (if (separate) panelShares?.preview != 0 else stageWidths?.preview != 0)
         val liveHints = listOf(
             stringResource(R.string.common_ok) to stringResource(R.string.content_key_watch),
             "◀" to stringResource(R.string.content_category_browser_title),
@@ -926,6 +959,7 @@ fun LiveScreen(
         }
     }
 
+    } // CompositionLocalProvider (forced LTR Live panes)
     programmeDetails?.let { ch ->
         val epgVm: tv.own.owntv.features.epg.EpgViewModel = koinViewModel()
         tv.own.owntv.features.epg.ProgrammeDayPage(
